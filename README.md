@@ -1,0 +1,100 @@
+# athenaeum-mod
+
+A Claude Code side panel for **[athenaeum](https://github.com/Kromatic-Innovation/athenaeum)**,
+the knowledge memory system that pushes relevant wiki pages into every Claude Code turn.
+
+Athenaeum's recall happens invisibly: a `UserPromptSubmit` hook injects context you never
+see. `athenaeum demo` shows it in a browser tab. This mod shows the same thing in a panel
+beside the chat that stays closed until you want it.
+
+**You need athenaeum first.** This mod only displays what athenaeum records. Install and
+wire athenaeum by following its own docs:
+
+- [athenaeum](https://github.com/Kromatic-Innovation/athenaeum): the project, install, and MCP server
+- [Passive recall via hooks](https://github.com/Kromatic-Innovation/athenaeum/blob/develop/docs/guides/sidecar.md): the per-turn recall hook this panel reports on
+- [`athenaeum demo` / `athenaeum viewer`](https://github.com/Kromatic-Innovation/athenaeum/blob/develop/docs/reference/cli.md): the browser viewer this panel mirrors
+
+## What the panel shows
+
+For the current Claude Code session, the same data `athenaeum demo` serves:
+
+- **Status line:** whether athenaeum's MCP server is current or running older code than
+  is installed, when the panel last refreshed, and whether session-end reference
+  determination has run.
+- **Last turn:** time, search backend, how topics were extracted, the topics, token cost,
+  and each page pushed.
+- **This session:** pushed / pulled / both counts, then every page with a coloured tag:
+  - `cold` (red): pulled with no push leading to it, a recall miss
+  - `used` (green): pushed, then recalled by the session
+  - `crumb` (cyan): pulled through a `related:` link on a pushed page
+  - `push` (blue): pushed, not taken up (neutral)
+  - once the session ends, a check mark or cross for whether each page was referenced
+- **Minimised** (desktop app widget): one line, such as `39 pages · last turn 7 (559 tok)`.
+
+`/athenaeum` opens or closes it. It does no work while closed. While open it refreshes after
+every turn and every 20 seconds.
+
+The panel only reads. Recall itself stays in athenaeum's hook, so removing this mod changes
+nothing about what Claude sees.
+
+## Install
+
+Requires Claude Code 2.1.332 or newer (the version CI tests against) and athenaeum installed so `athenaeum` is on
+your `PATH`.
+
+At the prompt of a terminal session:
+
+```
+/plugin install athenaeum-panel --marketplace Kromatic-Innovation/athenaeum-mod
+```
+
+Answer `y` to add the marketplace, then pick a scope (user is first).
+
+From a shell:
+
+```bash
+claude plugin install athenaeum-panel --marketplace Kromatic-Innovation/athenaeum-mod
+```
+
+In the desktop app, where `/plugin` does not run: click + next to the prompt box, then
+Plugins, Add marketplace with `Kromatic-Innovation/athenaeum-mod`, then Add plugin.
+
+## Configuration
+
+The panel runs `athenaeum viewer --json`, so `athenaeum` must be on your `PATH`. To point it
+at a different executable, set `ATHENAEUM_BIN` to its absolute path, for example in the `env`
+block of `~/.claude/settings.json`. There is no Python lookup any more.
+
+The knowledge root is athenaeum's default (`~/knowledge`).
+
+Minimum athenaeum: 0.31.5 or later (adds `athenaeum viewer --json`,
+[athenaeum#3408](https://github.com/Kromatic-Innovation/athenaeum/issues/3408)). Against an
+older athenaeum the panel says so instead of showing data.
+
+## How it gets its data
+
+Each refresh runs `athenaeum viewer --json --session <id>`, athenaeum's documented one-shot
+output of the same payload `athenaeum demo` and `athenaeum viewer` serve, so the panel and the
+browser viewer always agree. The contract (keys, `schema_version`, exit codes) is in
+[athenaeum's data-formats reference](https://github.com/Kromatic-Innovation/athenaeum/blob/develop/docs/reference/data-formats.md).
+It takes about 0.7 s on a 25k-page corpus.
+
+The panel reads payload `schema_version` 1. If athenaeum prints another version, the panel
+shows `athenaeum's viewer JSON is schema N; this panel reads schema 1`; if athenaeum predates
+the flag it shows `athenaeum is too old for this panel`; if the command is missing it shows
+`athenaeum not found on PATH`; any other failure shows the first line of athenaeum's stderr.
+
+## Development
+
+CI runs `claude plugin validate .` and `claude plugin test .`. It does not type-check,
+because Claude Code's type declarations are not redistributable and so are not committed.
+Type-check locally: loading the mod in Claude Code makes the engine write
+`.claude-plugin/types/` (gitignored), then run:
+
+```bash
+npx -p typescript@5.6.3 tsc -p .
+```
+
+## Licence
+
+Apache-2.0, as athenaeum.

@@ -1,0 +1,5 @@
+{
+  "name": "athenaeum-mod",
+  "owner": { "name": "Kromatic Innovation" },
+  "plugins": [{ "name": "athenaeum-panel", "source": "./" }]
+}

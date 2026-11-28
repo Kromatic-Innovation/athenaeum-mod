@@ -1,0 +1,9 @@
+{
+  "name": "athenaeum-panel",
+  "version": "0.2.0",
+  "description": "A side panel for athenaeum: what recall pushed into this Claude Code session, every page pushed or pulled, and server health. /athenaeum opens or closes it.",
+  "author": { "name": "Kromatic Innovation", "url": "https://github.com/Kromatic-Innovation" },
+  "homepage": "https://github.com/Kromatic-Innovation/athenaeum",
+  "license": "Apache-2.0",
+  "types": "./types/index.d.ts"
+}

@@ -1,0 +1,78 @@
+// Turns what `athenaeum viewer --json` printed (or how it failed) into the panel's Snapshot.
+// Pure functions, no engine calls, so the mapping is testable on its own.
+import type { PageRow, Snapshot } from '../types'
+
+// The version of athenaeum's documented viewer payload that this panel reads. athenaeum bumps
+// it when a documented key is removed or re-typed; additive keys keep it.
+export const SCHEMA_VERSION = 1
+
+export const TOO_OLD = 'athenaeum is too old for this panel: it needs `athenaeum viewer --json` (update athenaeum)'
+export const NOT_FOUND = 'athenaeum not found on PATH (install it, or set ATHENAEUM_BIN to the athenaeum executable)'
+
+type Fail = { ok: false; at: string; error: string }
+type Raw = Record<string, any> // the payload is untrusted JSON: every field is read defensively
+
+const fail = (at: string, error: string): Fail => ({ ok: false, at, error })
+
+const row = (p: Raw, referenced: boolean | null | undefined): PageRow => ({
+  id: p.id ?? '',
+  name: p.name || p.id || '',
+  cls: p.classification ?? '',
+  tokens: p.token_cost || 0,
+  referenced: referenced ?? null,
+  path: p.path ?? null,
+})
+
+const len = (v: unknown) => (Array.isArray(v) ? v.length : 0)
+
+// The command's result to a Snapshot: a rendered payload, or the one-line reason it is not.
+export function fromResult(res: { exitCode: number; stdout: string; stderr: string }, at: string): Snapshot {
+  if (res.exitCode !== 0) {
+    const lines = res.stderr.trim().split('\n')
+    // An athenaeum that predates the flag: argparse exits 2 naming the argument it refused.
+    if (res.exitCode === 2 && /unrecognized arguments/.test(res.stderr)) return fail(at, TOO_OLD)
+    if (res.exitCode === 127) return fail(at, NOT_FOUND)
+    return fail(at, lines[0] || `athenaeum exited ${res.exitCode} with no message`)
+  }
+  let payload: Raw
+  try {
+    payload = JSON.parse(res.stdout)
+  } catch {
+    return fail(at, 'athenaeum viewer --json did not print JSON')
+  }
+  return fromPayload(payload, at)
+}
+
+// A thrown spawn error (no such file) or timeout, to a Snapshot.
+export function fromError(err: unknown, at: string): Snapshot {
+  const text = String(err)
+  return fail(at, /ENOENT|not found|no such file/i.test(text) ? NOT_FOUND : text)
+}
+
+export function fromPayload(d: Raw, at: string): Snapshot {
+  if (d === null || typeof d !== 'object' || d.schema_version !== SCHEMA_VERSION) {
+    const n = d?.schema_version === undefined ? 'unknown' : String(d.schema_version)
+    return fail(at, `athenaeum's viewer JSON is schema ${n}; this panel reads schema ${SCHEMA_VERSION} — update athenaeum or the panel`)
+  }
+  const lt: Raw = d.last_turn ?? {}
+  const s: Raw = d.server_state ?? {}
+  return {
+    ok: true,
+    at,
+    sessionId: d.session_id ?? '',
+    server: { state: s.state ?? 'unknown', running: s.running_version ?? '', installed: s.installed_version ?? null },
+    hasReference: Boolean(d.has_reference_determination),
+    counts: { pushed: len(d.pushed_unbidden), pulled: len(d.pulled_deliberately), overlap: len(d.overlap), unknown: len(d.unknown_provenance) },
+    lastTurn: !lt.present
+      ? null
+      : {
+          ts: lt.ts ?? '',
+          backend: lt.backend ?? '',
+          extractor: lt.extractor ?? '',
+          tokens: lt.token_cost || 0,
+          topics: lt.topics ?? null,
+          items: (Array.isArray(lt.items) ? lt.items : []).map((i: Raw) => row(i, null)),
+        },
+    pages: (Array.isArray(d.pages) ? d.pages : []).map((p: Raw) => row(p, p.referenced)),
+  }
+}
