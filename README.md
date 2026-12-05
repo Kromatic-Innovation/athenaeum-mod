@@ -29,6 +29,7 @@ For the current Claude Code session, the same data `athenaeum demo` serves:
   - `crumb` (cyan): pulled through a `related:` link on a pushed page
   - `push` (blue): pushed, not taken up (neutral)
   - once the session ends, a check mark or cross for whether each page was referenced
+  - click a page to open its markdown file (see Configuration)
 - **Minimised** (desktop app widget): one line, such as `39 pages · last turn 7 (559 tok)`.
 
 `/athenaeum` opens or closes it. It does no work while closed. While open it refreshes after
@@ -64,6 +65,12 @@ Plugins, Add marketplace with `Kromatic-Innovation/athenaeum-mod`, then Add plug
 The panel runs `athenaeum viewer --json`, so `athenaeum` must be on your `PATH`. To point it
 at a different executable, set `ATHENAEUM_BIN` to its absolute path, for example in the `env`
 block of `~/.claude/settings.json`. There is no Python lookup any more.
+
+Clicking a page in the panel opens its markdown file with `open`, which on macOS uses your
+default app for `.md` files. To use another app, set `ATHENAEUM_OPEN_CMD` the same way, for
+example `subl` or `code -r`: the panel splits it on spaces and adds the file's path as the
+last argument. If the command fails, the panel shows its first line of error output. Pages
+athenaeum could not resolve to a file are drawn dim and cannot be clicked.
 
 The knowledge root is athenaeum's default (`~/knowledge`).
 

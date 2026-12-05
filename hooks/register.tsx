@@ -8,6 +8,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { PageRow } from '../types'
+import { openPage } from './open'
 import { fromError, fromResult } from './snapshot'
 
 const PANE = 'athenaeum'
@@ -82,16 +83,31 @@ export const register: Register = on => {
     }
 
     const stale = snap.server.state !== 'current'
-    const page = (p: PageRow, showRef: boolean) => {
+    // One line per page. A resolved page is a Button that opens its file; an unresolved one
+    // (no path) is drawn dim and is not pressable. `list` keeps keys unique across the two lists.
+    const page = (p: PageRow, showRef: boolean, list: string) => {
       const c = cls(p.cls)
       const ref = !showRef ? '' : p.referenced === null ? '' : p.referenced ? ' ✓' : ' ✗'
+      const parts = [
+        <Text color={c.color}>{c.tag.padEnd(6)}</Text>,
+        <Text dimColor>{`${String(p.tokens).padStart(4)} `}</Text>,
+        <Text>{p.name}</Text>,
+        <Text color={p.referenced ? 'green' : 'gray'}>{ref}</Text>,
+      ]
+      const path = p.path
+      if (!path) {
+        return (
+          <Text key={`${list}-${p.id}`} dimColor wrap="truncate-end">
+            {parts}
+          </Text>
+        )
+      }
       return (
-        <Text wrap="truncate-end">
-          <Text color={c.color}>{c.tag.padEnd(6)}</Text>
-          <Text dimColor>{`${String(p.tokens).padStart(4)} `}</Text>
-          <Text>{p.name}</Text>
-          <Text color={p.referenced ? 'green' : 'gray'}>{ref}</Text>
-        </Text>
+        <Box key={`${list}-${p.id}`} flexDirection="row" height={1} overflow="hidden">
+          <Button key={`open-${list}-${p.id}`} label={`Open ${p.name}`} plain onPress={() => openPage($, path)}>
+            <Text wrap="truncate-end">{parts}</Text>
+          </Button>
+        </Box>
       )
     }
     const used = new Set(snap.pages.map(p => p.cls))
@@ -114,7 +130,7 @@ export const register: Register = on => {
               <Text dimColor>topics </Text>
               <Text>{lt.topics ? lt.topics.join(', ') || '(none)' : '(not instrumented)'}</Text>
             </Text>
-            {lt.items.map(p => page(p, false))}
+            {lt.items.map(p => page(p, false, 'turn'))}
           </Box>
         )}
 
@@ -123,7 +139,7 @@ export const register: Register = on => {
           <Text bold>This session</Text>
           <Text dimColor>{` ${snap.pages.length} pages · ${snap.counts.pushed} pushed · ${snap.counts.pulled} pulled · ${snap.counts.overlap} both${snap.counts.unknown ? ` · ${snap.counts.unknown} unknown` : ''}`}</Text>
         </Text>
-        {snap.pages.map(p => page(p, snap.hasReference))}
+        {snap.pages.map(p => page(p, snap.hasReference, 'session'))}
 
         <Text> </Text>
         {Object.entries(CLASSES).filter(([k]) => used.has(k)).map(([, c]) => (
