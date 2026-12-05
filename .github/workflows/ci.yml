@@ -26,6 +26,17 @@ jobs:
             echo "OK: $f"
           done
 
+      # The same extraction release.yml runs on a v* tag, so a missing or empty
+      # CHANGELOG section for the plugin.json version fails here, not after tagging.
+      - name: CHANGELOG has a section for the plugin.json version
+        run: |
+          version="$(jq -er .version .claude-plugin/plugin.json)"
+          if ! .github/scripts/changelog-section.sh "$version" CHANGELOG.md > /dev/null; then
+            echo "::error::CHANGELOG.md has no usable '## [${version}]' section for the .claude-plugin/plugin.json version. Add it, or the v${version} release cannot publish its notes."
+            exit 1
+          fi
+          echo "OK: CHANGELOG.md has a '## [${version}]' section"
+
       # `claude plugin validate` runs offline (no auth). Pinned so a CLI release
       # cannot turn develop red on its own; bump deliberately.
       - name: Validate plugin
