@@ -6,6 +6,12 @@ version is the one in `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+### Added
+
+- SECURITY.md (how to report a vulnerability privately, and which versions get fixes)
+  and CONTRIBUTING.md (the CI checks to run locally, and the local type-check).
+  ([#30](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/30))
+
 ### Changed
 
 - README: the recall-hook setup step now gives the `UserPromptSubmit` hook configuration

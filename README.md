@@ -216,6 +216,9 @@ Type-check locally: loading the mod in Claude Code makes the engine write
 npx -p typescript@5.6.3 tsc -p .
 ```
 
+To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem, see
+[SECURITY.md](SECURITY.md).
+
 ## Licence
 
 Apache-2.0, as athenaeum.
