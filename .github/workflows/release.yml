@@ -1,0 +1,48 @@
+name: Release
+
+# Pushing a v* tag publishes a GitHub Release whose notes are that version's
+# CHANGELOG.md section. Hestia's tagger pushes the tag, then watches for a
+# push-event run on it and records whether it succeeded: this is that run.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Tag matches plugin.json version
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="$(jq -er .version .claude-plugin/plugin.json)"
+          if [[ "$TAG" != "v${version}" ]]; then
+            echo "::error::Tag ${TAG} does not match .claude-plugin/plugin.json version ${version} (expected tag v${version}). Bump the version or tag the right commit."
+            exit 1
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "OK: ${TAG} matches plugin.json version ${version}"
+
+      - name: Extract CHANGELOG section
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if ! .github/scripts/changelog-section.sh "$VERSION" CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"; then
+            echo "::error::CHANGELOG.md has no usable '## [${VERSION}]' section. Add it before tagging."
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/release-notes.md"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" --title "$TAG" --notes-file "$RUNNER_TEMP/release-notes.md" --verify-tag
