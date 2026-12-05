@@ -9,13 +9,13 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { PageRow } from '../types'
 import { openPage } from './open'
-import { fromError, fromResult } from './snapshot'
+import { fromError, fromResult, warnings } from './snapshot'
 
 const PANE = 'athenaeum'
 const TITLE = 'Athenaeum'
 const REFRESH_MS = 20_000
 
-const snapshot = atom({ plugin: 'athenaeum-panel', key: 'snapshot' } as const, null, { shape: 'snapshot-2' })
+const snapshot = atom({ plugin: 'athenaeum-panel', key: 'snapshot' } as const, null, { shape: 'snapshot-3' })
 const isLoading = atom({ plugin: 'athenaeum-panel', key: 'isLoading' } as const, false)
 // The page whose detail view is shown in place of the session list, or null.
 const selected = atom({ plugin: 'athenaeum-panel', key: 'selected' } as const, null)
@@ -75,10 +75,12 @@ export const register: Register = on => {
     }
 
     const lt = snap.lastTurn
+    const warns = warnings(snap)
     // Widget (minimised on desktop): one glance line.
     if (e.props.placement === 'widget') {
       return (
         <Text wrap="truncate-end">
+          {warns.length > 0 && <Text color="yellow" bold>! </Text>}
           <Text bold>{`${snap.pages.length} pages`}</Text>
           <Text dimColor>{lt ? ` · last turn ${lt.items.length} (${lt.tokens} tok)` : ' · no push yet'}</Text>
         </Text>
@@ -160,6 +162,9 @@ export const register: Register = on => {
           <Text color={stale ? 'yellow' : 'green'}>{stale ? '● server ' + snap.server.state : '● server current'}</Text>
           <Text dimColor>{` v${snap.server.running}${stale && snap.server.installed ? ` (installed ${snap.server.installed})` : ''} · ${snap.at}${loading ? ' · refreshing' : ''}`}</Text>
         </Text>
+        {warns.map(w => (
+          <Text color="yellow" wrap="truncate-end">{`⚠ ${w}`}</Text>
+        ))}
         <Text dimColor wrap="truncate-end">{`session ${snap.sessionId.slice(0, 8)} · referenced: ${snap.hasReference ? 'determined' : 'pending (fills at session end)'}`}</Text>
 
         <Text> </Text>

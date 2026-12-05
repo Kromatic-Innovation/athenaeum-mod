@@ -21,6 +21,11 @@ For the current Claude Code session, the same data `athenaeum demo` serves:
 - **Status line:** whether athenaeum's MCP server is current or running older code than
   is installed, when the panel last refreshed, and whether session-end reference
   determination has run.
+- **Warnings,** in yellow under the status line, for the ways recall silently degrades: the
+  last turn's topics did not come from the model (athenaeum fell back to regex extraction,
+  which is what happens when it loses its API key), pages athenaeum could not resolve to a
+  wiki file, and recall steps the hook skipped for running over budget (shown once athenaeum
+  reports them; older versions simply show nothing).
 - **Last turn:** time, search backend, how topics were extracted, the topics, token cost,
   and each page pushed.
 - **This session:** pushed / pulled / both counts, then every page with a coloured tag:
@@ -33,7 +38,8 @@ For the current Claude Code session, the same data `athenaeum demo` serves:
     for its details: description, what its tag means, tier and scope, token cost, path,
     whether it was referenced, and the turns that pushed it. Each shows only when athenaeum
     reports it. **Open** opens the file; **Back** returns to the list.
-- **Minimised** (desktop app widget): one line, such as `39 pages · last turn 7 (559 tok)`.
+- **Minimised** (desktop app widget): one line, such as `39 pages · last turn 7 (559 tok)`,
+  starting with `!` while any warning is active.
 
 `/athenaeum` opens or closes it. It does no work while closed. While open it refreshes after
 every turn and every 20 seconds.

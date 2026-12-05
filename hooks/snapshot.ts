@@ -20,6 +20,7 @@ const row = (p: Raw, referenced: boolean | null | undefined): PageRow => ({
   cls: p.classification ?? '',
   tokens: p.token_cost || 0,
   referenced: referenced ?? null,
+  resolved: p.resolved !== false,
   path: typeof p.path === 'string' && p.path ? p.path : null, // athenaeum sends "" for an unresolved page
   description: typeof p.description === 'string' && p.description ? p.description : null,
   tier: typeof p.tier === 'string' && p.tier ? p.tier : null,
@@ -73,10 +74,42 @@ export function fromPayload(d: Raw, at: string): Snapshot {
           ts: lt.ts ?? '',
           backend: lt.backend ?? '',
           extractor: lt.extractor ?? '',
+          topicsStatus: lt.topics_status ?? '',
           tokens: lt.token_cost || 0,
           topics: lt.topics ?? null,
           items: (Array.isArray(lt.items) ? lt.items : []).map((i: Raw) => row(i, null)),
         },
     pages: (Array.isArray(d.pages) ? d.pages : []).map((p: Raw) => row(p, p.referenced)),
+    skips: skips(d.skips),
   }
+}
+
+// The viewer's `skips` key (athenaeum#3732: `[{ts, step, elapsed_ms, budget_ms}]`), or null
+// when this athenaeum does not send it, so the warning degrades to nothing.
+function skips(v: unknown): { count: number; latest: string } | null {
+  if (!Array.isArray(v)) return null
+  const ts = v.map((s: Raw) => (typeof s?.ts === 'string' ? s.ts : '')).filter(Boolean).sort()
+  return { count: v.length, latest: ts.at(-1) ?? '' }
+}
+
+const clock = (ts: string) => (/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d/.test(ts) ? ts.slice(11, 19) : ts)
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+// The ways recall silently degrades, one line each, in display order; empty when healthy.
+export function warnings(snap: Extract<Snapshot, { ok: true }>): string[] {
+  const out: string[] = []
+  const lt = snap.lastTurn
+  if (lt) {
+    const why: string[] = []
+    if (lt.extractor !== 'model') why.push(`extractor ${lt.extractor || 'not recorded'}`)
+    if (lt.topicsStatus !== 'ok') why.push(`topics ${lt.topicsStatus || 'status missing'}`)
+    if (why.length) out.push(`topics not from the model (${why.join(', ')}): athenaeum may have lost its API key`)
+  }
+  const unresolved = snap.pages.filter(p => !p.resolved).length
+  if (unresolved) out.push(`${plural(unresolved, 'page', 'pages')} unresolved: no wiki file carries the id`)
+  if (snap.skips && snap.skips.count > 0) {
+    const latest = snap.skips.latest ? ` · latest ${clock(snap.skips.latest)}` : ''
+    out.push(`${plural(snap.skips.count, 'recall step', 'recall steps')} skipped over budget${latest}`)
+  }
+  return out
 }

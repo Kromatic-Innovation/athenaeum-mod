@@ -5,6 +5,7 @@ export type PageRow = {
   tokens: number
   referenced: boolean | null // null until session-end reference determination runs
   path: string | null
+  resolved: boolean // false when no wiki page carries the id any more
   description: string | null
   tier: string | null
   scope: string | null
@@ -14,7 +15,8 @@ export type PageRow = {
 export type LastTurn = {
   ts: string
   backend: string
-  extractor: string
+  extractor: string // model | regex_fallback | regex_only | "" (not recorded)
+  topicsStatus: string // ok | not_instrumented
   tokens: number
   topics: string[] | null // null: not instrumented
   items: PageRow[]
@@ -30,6 +32,7 @@ export type Snapshot =
       counts: { pushed: number; pulled: number; overlap: number; unknown: number }
       lastTurn: LastTurn | null
       pages: PageRow[]
+      skips: { count: number; latest: string } | null // recall steps skipped over budget; null when the viewer has no `skips` key
     }
   | { ok: false; at: string; error: string }
 
