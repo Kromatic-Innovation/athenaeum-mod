@@ -36,4 +36,5 @@ jobs:
         run: npx --yes @anthropic-ai/claude-code@2.1.332 plugin test .
 
       # CI does not type-check: Claude Code's type declarations are not
-      # redistributable, so they cannot be committed. tsc is a local step (README).
+      # redistributable, so they cannot be committed. tsc is a local step, and a
+      # required check before every release tag (CONTRIBUTING.md, "Releasing").

@@ -216,6 +216,9 @@ Type-check locally: loading the mod in Claude Code makes the engine write
 npx -p typescript@5.6.3 tsc -p .
 ```
 
+This local type-check is required before every release tag: see [CONTRIBUTING.md](CONTRIBUTING.md),
+"Releasing".
+
 To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem, see
 [SECURITY.md](SECURITY.md).
 
