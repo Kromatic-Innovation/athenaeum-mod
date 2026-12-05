@@ -21,6 +21,13 @@ For the current Claude Code session, the same data `athenaeum demo` serves:
 - **Status line:** whether athenaeum's MCP server is current or running older code than
   is installed, when the panel last refreshed, and whether session-end reference
   determination has run.
+- **Precision,** under the status line: once the session has ended, the share of pushed
+  pages it went on to use, such as `precision 3/7 (43%)`. Below it, the trend over recently
+  ended sessions: how many, their median, and one bar per session, oldest first, on a 0–100%
+  scale (`·` for a session that pushed nothing), such as `recent 20 · median 41% ▃▅▁█▄…`.
+  Both need an athenaeum that reports them
+  ([athenaeum#3733](https://github.com/Kromatic-Innovation/athenaeum/issues/3733)); older
+  versions show neither.
 - **Warnings,** in yellow under the status line, for the ways recall silently degrades: the
   last turn's topics did not come from the model (athenaeum fell back to regex extraction,
   which is what happens when it loses its API key), pages athenaeum could not resolve to a

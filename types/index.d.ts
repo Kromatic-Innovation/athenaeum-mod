@@ -27,6 +27,20 @@ export type Withheld = {
   reason: string // below_floor | cap | budget
 }
 
+// A session's precision (athenaeum's `precision`): the share of pushed pages it went on to use.
+export type Precision = {
+  pushed: number
+  referenced: number
+  value: number | null // referenced / pushed, as athenaeum recorded it; null when nothing was pushed
+}
+
+// One recently ended session (athenaeum's `recent_precision` entry).
+export type RecentPrecision = {
+  sessionId: string
+  ts: string
+  value: number | null
+}
+
 export type LastTurn = {
   ts: string
   backend: string
@@ -50,6 +64,8 @@ export type Snapshot =
       lastTurn: LastTurn | null
       pages: PageRow[]
       skips: { count: number; latest: string } | null // recall steps skipped over budget; null when the viewer has no `skips` key
+      precision: Precision | null // this session's; null until reference determination runs, or when the viewer has no key
+      recentPrecision: RecentPrecision[] | null // recently ended sessions, oldest first; null when the viewer has no key
     }
   | { ok: false; at: string; error: string }
 

@@ -9,13 +9,13 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { PageRow } from '../types'
 import { openPage } from './open'
-import { fromError, fromResult, warnings, whyLine } from './snapshot'
+import { fromError, fromResult, precisionText, trendLine, warnings, whyLine } from './snapshot'
 
 const PANE = 'athenaeum'
 const TITLE = 'Athenaeum'
 const REFRESH_MS = 20_000
 
-const snapshot = atom({ plugin: 'athenaeum-panel', key: 'snapshot' } as const, null, { shape: 'snapshot-4' })
+const snapshot = atom({ plugin: 'athenaeum-panel', key: 'snapshot' } as const, null, { shape: 'snapshot-5' })
 const isLoading = atom({ plugin: 'athenaeum-panel', key: 'isLoading' } as const, false)
 // The page whose detail view is shown in place of the session list, or null.
 const selected = atom({ plugin: 'athenaeum-panel', key: 'selected' } as const, null)
@@ -94,6 +94,7 @@ export const register: Register = on => {
     }
 
     const stale = snap.server.state !== 'current'
+    const trend = snap.recentPrecision && trendLine(snap.recentPrecision, width)
     // One line per page: a `›` Button that shows the page's details, then the page itself.
     // A resolved page is a Button that opens its file; an unresolved one (no path) is drawn
     // dim and is not pressable. `list` keeps keys unique across the two lists.
@@ -212,6 +213,8 @@ export const register: Register = on => {
           <Text color="yellow" wrap="truncate-end">{`⚠ ${w}`}</Text>
         ))}
         <Text dimColor wrap="truncate-end">{`session ${snap.sessionId.slice(0, 8)} · referenced: ${snap.hasReference ? 'determined' : 'pending (fills at session end)'}`}</Text>
+        {snap.precision && <Text wrap="truncate-end">{precisionText(snap.precision)}</Text>}
+        {trend && <Text dimColor wrap="truncate-end">{trend}</Text>}
 
         <Text> </Text>
         <Text bold>Last turn</Text>

@@ -8,6 +8,12 @@ version is the one in `.claude-plugin/plugin.json`.
 
 ### Added
 
+- The status area shows the session's precision once it has ended (`precision 3/7 (43%)`:
+  how many pushed pages the session went on to use) and a trend over recently ended
+  sessions: their count, median and a sparkline. Both read athenaeum#3733's additive
+  `precision` and `recent_precision` viewer keys and are hidden against an athenaeum that
+  does not send them.
+  ([#5](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/5))
 - The detail view gains a **Why** section: one line per turn that pushed the page, with
   the time, rank, score and matched topics. The last turn gains a collapsible **Withheld**
   list of near misses, with their reason, score and total count; one that resolves to a
