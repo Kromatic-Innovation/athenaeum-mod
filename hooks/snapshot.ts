@@ -74,7 +74,7 @@ export function fromPayload(d: Raw, at: string): Snapshot {
           ts: lt.ts ?? '',
           backend: lt.backend ?? '',
           extractor: lt.extractor ?? '',
-          topicsStatus: lt.topics_status ?? '',
+          topicsStatus: typeof lt.topics_status === 'string' ? lt.topics_status : null,
           tokens: lt.token_cost || 0,
           topics: lt.topics ?? null,
           items: (Array.isArray(lt.items) ? lt.items : []).map((i: Raw) => row(i, null)),
@@ -102,7 +102,8 @@ export function warnings(snap: Extract<Snapshot, { ok: true }>): string[] {
   if (lt) {
     const why: string[] = []
     if (lt.extractor !== 'model') why.push(`extractor ${lt.extractor || 'not recorded'}`)
-    if (lt.topicsStatus !== 'ok') why.push(`topics ${lt.topicsStatus || 'status missing'}`)
+    // A payload without the key says nothing about it: only a stated non-ok status warns.
+    if (lt.topicsStatus !== null && lt.topicsStatus !== 'ok') why.push(`topics ${lt.topicsStatus || 'status empty'}`)
     if (why.length) out.push(`topics not from the model (${why.join(', ')}): athenaeum may have lost its API key`)
   }
   const unresolved = snap.pages.filter(p => !p.resolved).length

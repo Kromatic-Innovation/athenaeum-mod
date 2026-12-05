@@ -16,7 +16,7 @@ export type LastTurn = {
   ts: string
   backend: string
   extractor: string // model | regex_fallback | regex_only | "" (not recorded)
-  topicsStatus: string // ok | not_instrumented
+  topicsStatus: string | null // ok | not_instrumented; null when the payload omits the key
   tokens: number
   topics: string[] | null // null: not instrumented
   items: PageRow[]

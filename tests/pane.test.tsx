@@ -310,6 +310,11 @@ test('warnings: topics that fell back from the model', () => {
   }
 })
 
+test('warnings: a missing topics_status key does not warn on its own', () => {
+  const { topics_status: _, ...lastTurn } = HEALTHY.last_turn
+  expect(warn({ ...HEALTHY, last_turn: lastTurn })).toEqual([])
+})
+
 test('warnings: no last turn means no topics warning', () => {
   expect(warn({ ...HEALTHY, last_turn: { present: false } })).toEqual([])
 })
