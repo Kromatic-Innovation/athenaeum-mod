@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { fromPayload, NOT_FOUND, TOO_OLD, warnings } from '../hooks/snapshot'
+import { fromError, fromPayload, fromResult, NOT_FOUND, TOO_OLD, warnings } from '../hooks/snapshot'
 
 const PANE = {
   plugin: 'athenaeum-panel',
@@ -381,4 +381,163 @@ test('a healthy widget has no ! marker', async ($, on) => {
   await ui.unmount()
   expect(text).not.toContain('!')
   expect(text).toContain('6 pages · last turn 1 (42 tok)')
+})
+
+// --- The documented error and render paths (#11) ---
+
+const NOT_JSON = 'athenaeum viewer --json did not print JSON'
+const errorOf = (snap: ReturnType<typeof fromResult>) => (snap.ok ? null : snap.error)
+
+test('fromResult: each failure maps to its documented message', () => {
+  const cases: [{ exitCode: number; stdout: string; stderr: string }, string][] = [
+    [{ exitCode: 127, stdout: '', stderr: 'sh: athenaeum: command not found\n' }, NOT_FOUND],
+    [{ exitCode: 2, stdout: '', stderr: 'athenaeum: error: unrecognized arguments: --json\n' }, TOO_OLD],
+    [{ exitCode: 2, stdout: '', stderr: 'athenaeum: error: something else\n' }, 'athenaeum: error: something else'],
+    [{ exitCode: 1, stdout: '', stderr: 'ledger unreadable\nTraceback\n' }, 'ledger unreadable'],
+    [{ exitCode: 3, stdout: '', stderr: '' }, 'athenaeum exited 3 with no message'],
+    [{ exitCode: 0, stdout: 'Serving on http://127.0.0.1:8765\n', stderr: '' }, NOT_JSON],
+    [{ exitCode: 0, stdout: '', stderr: '' }, NOT_JSON],
+  ]
+  for (const [res, expected] of cases) expect(errorOf(fromResult(res, '00:00:00'))).toBe(expected)
+})
+
+test('fromError: a missing command says not on PATH, a timeout says what happened', () => {
+  for (const err of [new Error('spawn athenaeum ENOENT'), new Error('athenaeum: not found'), 'No such file or directory']) {
+    expect(errorOf(fromError(err, '00:00:00'))).toBe(NOT_FOUND)
+  }
+  const timedOut = errorOf(fromError(new Error('process timed out after 20000 ms'), '00:00:00'))
+  expect(timedOut).toContain('timed out after 20000 ms')
+  expect(timedOut).not.toBe(NOT_FOUND)
+})
+
+test('exit code 127 shows the not-found message in the pane', async ($, on) => {
+  const text = await panel($, on, { exitCode: 127, stderr: 'env: athenaeum: No such file or directory\n' })
+  expect(text).toContain(NOT_FOUND)
+})
+
+test('stdout that is not JSON says so in the pane', async ($, on) => {
+  const text = await panel($, on, { exitCode: 0, stdout: 'not json at all' })
+  expect(text).toContain(NOT_JSON)
+})
+
+test('a run that times out shows the timeout in the pane', async ($, on) => {
+  const text = await panel($, on, new Error('process timed out after 20000 ms'))
+  expect(text).toContain('Could not read athenaeum')
+  expect(text).toContain('timed out after 20000 ms')
+  expect(text).not.toContain(NOT_FOUND)
+})
+
+test('the minimised widget says when nothing was pushed yet', async ($, on) => {
+  await mountPanel($, on, { exitCode: 0, stdout: JSON.stringify({ ...HEALTHY, last_turn: { present: false } }) }).then(ui => ui.unmount())
+  const ui = await $.ui.mount({ ...WIDGET, surface: 'desktop' })
+  const text = await textOf(ui)
+  await ui.unmount()
+  expect(text).toContain('6 pages · no push yet')
+  expect(text).not.toContain('last turn')
+})
+
+test('a stale server is drawn yellow with both versions', async ($, on) => {
+  const payload = { ...HEALTHY, server_state: { state: 'stale-server', running_version: '0.32.0', installed_version: '0.33.0' } }
+  const ui = await mountPanel($, on, { exitCode: 0, stdout: JSON.stringify(payload) })
+  const status = (await ui.find({ type: 'Text', text: /^● server stale-server$/ })) as { props: { color?: string } } | undefined
+  const text = await textOf(ui)
+  await ui.unmount()
+  expect(status?.props.color).toBe('yellow')
+  expect(text).toContain('v0.32.0 (installed 0.33.0)')
+  expect(text).not.toContain('server current')
+})
+
+test('a current server is drawn green without the installed version', async ($, on) => {
+  const ui = await mountPanel($, on, { exitCode: 0, stdout: JSON.stringify(HEALTHY) })
+  const status = (await ui.find({ type: 'Text', text: /^● server current$/ })) as { props: { color?: string } } | undefined
+  const text = await textOf(ui)
+  await ui.unmount()
+  expect(status?.props.color).toBe('green')
+  expect(text).not.toContain('installed')
+})
+
+test('Retry runs athenaeum again and draws the data once it succeeds', async ($: any, on: any) => {
+  const argv: string[][] = []
+  let answer: Run = { exitCode: 1, stderr: 'ledger locked\n' }
+  mock.env(on, { HOME: '/home/test' })
+  const clock = mock.clock(on)
+  on('command.register', () => ({ value: { command: 'athenaeum' } }))
+  on('session.start', (_: unknown, e: { readonly cwd: string }) => ({ cwd: e.cwd }))
+  on('session.id', () => ({ value: 'sess-1' }))
+  on('ui.panes', () => ({ value: [] }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('process.run', (_: unknown, e: { readonly argv: readonly string[] }) => {
+    argv.push([...e.argv])
+    return { value: { exitCode: answer.exitCode, stdout: answer.stdout ?? '', stderr: answer.stderr ?? '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.command.run({ command: 'athenaeum' })
+  await clock.settle()
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await textOf(ui)).toContain('ledger locked')
+
+  answer = { exitCode: 0, stdout: JSON.stringify(HEALTHY) }
+  await ui.press({ key: 'retry' })
+  const text = await textOf(ui)
+  await ui.unmount()
+  expect(argv).toHaveLength(2)
+  expect(text).not.toContain('ledger locked')
+  expect(text).toContain('server current')
+})
+
+test('/athenaeum closes the panel when it is already open, and runs nothing', async ($: any, on: any) => {
+  const closed: string[] = []
+  const argv: string[][] = []
+  on('command.register', () => ({ value: { command: 'athenaeum' } }))
+  on('session.start', (_: unknown, e: { readonly cwd: string }) => ({ cwd: e.cwd }))
+  on('ui.panes', () => ({ value: [{ id: 'athenaeum' }] }))
+  on('ui.open', () => {
+    throw new Error('must not open an open panel')
+  })
+  on('ui.close', (_: unknown, e: { readonly id: string }) => {
+    closed.push(e.id)
+    return { value: undefined }
+  })
+  on('process.run', (_: unknown, e: { readonly argv: readonly string[] }) => {
+    argv.push([...e.argv])
+    return { value: { exitCode: 0, stdout: '{}', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const res = await $.command.run({ command: 'athenaeum' })
+  expect(res?.text).toBe('Athenaeum panel closed.')
+  expect(closed).toEqual(['athenaeum'])
+  expect(argv).toHaveLength(0)
+})
+
+test('a refresh that starts while one is running does not run athenaeum again', async ($: any, on: any) => {
+  const argv: string[][] = []
+  let release: () => void = () => {}
+  const gate = new Promise<void>(r => (release = r))
+  mock.env(on, { HOME: '/home/test' })
+  const clock = mock.clock(on)
+  on('command.register', () => ({ value: { command: 'athenaeum' } }))
+  on('session.start', (_: unknown, e: { readonly cwd: string }) => ({ cwd: e.cwd }))
+  on('session.id', () => ({ value: 'sess-1' }))
+  let open = false
+  on('ui.panes', () => ({ value: open ? [{ id: 'athenaeum' }] : [] }))
+  on('ui.open', () => {
+    open = true
+    return { value: { isPlaced: true } }
+  })
+  on('process.run', async (_: unknown, e: { readonly argv: readonly string[] }) => {
+    argv.push([...e.argv])
+    await gate // the first run is still going when the second refresh asks
+    return { value: { exitCode: 0, stdout: JSON.stringify(HEALTHY), stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.command.run({ command: 'athenaeum' }) // starts refresh #1, which blocks on the gate
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await textOf(ui)).toContain('Loading…')
+  await clock.advance(20_000) // the 20 s timer asks for refresh #2 while #1 is in flight
+  release()
+  await clock.settle()
+  const text = await textOf(ui)
+  await ui.unmount()
+  expect(argv).toHaveLength(1)
+  expect(text).toContain('server current')
 })
