@@ -197,7 +197,17 @@ What changed in each version, breaking changes first, is in [CHANGELOG.md](CHANG
 
 ## Development
 
-CI runs `claude plugin validate .` and `claude plugin test .`. It does not type-check,
+CI runs `claude plugin validate .` and `claude plugin test .`. `claude plugin validate .`
+prints `Validation passed` with two notes that are expected and do not fail it:
+
+- `ICON_MISSING`, under its plugin directory checks: the plugin has no icon. Those checks are
+  for submitting a plugin to Claude's plugin directory and do not change the validation
+  result.
+- `Hosts not declared` for `hooks/register.tsx`: the panel makes no network requests and
+  declares no `network.hosts`. It runs local commands only (`athenaeum`, and the opener when
+  you click a page).
+
+Any other warning is new and worth a look. CI does not type-check,
 because Claude Code's type declarations are not redistributable and so are not committed.
 Type-check locally: loading the mod in Claude Code makes the engine write
 `.claude-plugin/types/` (gitignored), then run:

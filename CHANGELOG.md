@@ -11,6 +11,9 @@ version is the one in `.claude-plugin/plugin.json`.
 - README: the recall-hook setup step now gives the `UserPromptSubmit` hook configuration
   inline, and links athenaeum's hook guide at athenaeum 0.32.0 instead of its `develop`
   branch. ([#27](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/27))
+- The marketplace manifest has a description, which clears `claude plugin validate`'s
+  missing-marketplace-description warning. README, "Development", lists the two validator
+  notes that remain expected. ([#29](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/29))
 
 ## [0.2.0] - 2026-12-05
 

@@ -1,5 +1,8 @@
 {
   "name": "athenaeum-mod",
   "owner": { "name": "Kromatic Innovation" },
+  "metadata": {
+    "description": "The athenaeum panel (athenaeum-panel): a Claude Code side panel showing what athenaeum recall pushed into the session."
+  },
   "plugins": [{ "name": "athenaeum-panel", "source": "./" }]
 }
