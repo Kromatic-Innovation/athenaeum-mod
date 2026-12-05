@@ -1,6 +1,6 @@
 // Turns what `athenaeum viewer --json` printed (or how it failed) into the panel's Snapshot.
 // Pure functions, no engine calls, so the mapping is testable on its own.
-import type { PageRow, Snapshot } from '../types'
+import type { PageRow, PushTurn, Snapshot, Withheld } from '../types'
 
 // The version of athenaeum's documented viewer payload that this panel reads. athenaeum bumps
 // it when a documented key is removed or re-typed; additive keys keep it.
@@ -25,8 +25,32 @@ const row = (p: Raw, referenced: boolean | null | undefined): PageRow => ({
   description: typeof p.description === 'string' && p.description ? p.description : null,
   tier: typeof p.tier === 'string' && p.tier ? p.tier : null,
   scope: typeof p.scope === 'string' && p.scope ? p.scope : null,
-  pushTurns: Array.isArray(p.push_turns) ? p.push_turns.filter((t: unknown) => typeof t === 'number') : null,
+  pushTurns: pushTurns(p.push_turns),
 })
+
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+const isObj = (v: unknown): v is Raw => v !== null && typeof v === 'object' && !Array.isArray(v)
+
+// athenaeum#3731's `push_turns`: `[{ts, score, rank, matched_terms}]`, oldest first. Entries of
+// any other shape are dropped; null when the key is absent, so the Why section hides.
+function pushTurns(v: unknown): PushTurn[] | null {
+  if (!Array.isArray(v)) return null
+  return v.filter(isObj).map(t => ({
+    ts: typeof t.ts === 'string' ? t.ts : '',
+    score: num(t.score),
+    rank: num(t.rank),
+    matchedTerms: Array.isArray(t.matched_terms) ? t.matched_terms.filter((m: unknown) => typeof m === 'string') : null,
+  }))
+}
+
+// `last_turn.withheld`: `[{id, score, reason}]`, or null when this athenaeum does not send it.
+function withheld(v: unknown): Withheld[] | null {
+  if (!Array.isArray(v)) return null
+  return v
+    .filter(isObj)
+    .filter(w => typeof w.id === 'string' && w.id)
+    .map(w => ({ id: w.id, score: num(w.score), reason: typeof w.reason === 'string' ? w.reason : '' }))
+}
 
 const len = (v: unknown) => (Array.isArray(v) ? v.length : 0)
 
@@ -78,6 +102,8 @@ export function fromPayload(d: Raw, at: string): Snapshot {
           tokens: lt.token_cost || 0,
           topics: lt.topics ?? null,
           items: (Array.isArray(lt.items) ? lt.items : []).map((i: Raw) => row(i, null)),
+          withheld: withheld(lt.withheld),
+          withheldTotal: num(lt.withheld_total),
         },
     pages: (Array.isArray(d.pages) ? d.pages : []).map((p: Raw) => row(p, p.referenced)),
     skips: skips(d.skips),
@@ -113,4 +139,15 @@ export function warnings(snap: Extract<Snapshot, { ok: true }>): string[] {
     out.push(`${plural(snap.skips.count, 'recall step', 'recall steps')} skipped over budget${latest}`)
   }
   return out
+}
+
+// One line of the detail view's Why section: when, rank, score and the matched topics. The
+// turn's own topics are known only for the last turn, so only that line says "of N topics".
+export function whyLine(t: PushTurn, lastTurn: { ts: string; topics: string[] | null } | null): string {
+  const parts = [clock(t.ts) || '?']
+  if (t.rank !== null) parts.push(`rank ${t.rank}`)
+  if (t.score !== null) parts.push(`score ${t.score}`)
+  const of = lastTurn && lastTurn.ts === t.ts && lastTurn.topics ? ` (${t.matchedTerms?.length ?? 0} of ${lastTurn.topics.length} topics)` : ''
+  parts.push(t.matchedTerms && t.matchedTerms.length ? `matched ${t.matchedTerms.join(', ')}${of}` : `no topics attributed${of}`)
+  return parts.join(' · ')
 }
