@@ -6,9 +6,25 @@ version is the one in `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
-## [0.2.0]
+## [0.2.0] - 2026-12-05
 
-Not tagged yet.
+The first tagged release. The panel now reads athenaeum through its documented
+`athenaeum viewer --json` command, and gains click-to-open, a per-page detail view and
+health warnings.
+
+- **Breaking and behaviour changes:** athenaeum 0.32.0 or later is required, and
+  `ATHENAEUM_BIN` replaces `ATHENAEUM_PYTHON` (see "Changed (breaking)" below). Clicking a
+  page now runs a command on your machine: `open <path>` by default.
+- **Experimental surface:** none in the panel itself. It runs on Claude Code's plugin and
+  mod engine, which CI pins at Claude Code 2.1.332; a later Claude Code may change it.
+- **Security-relevant changes:** the panel no longer imports athenaeum's Python. It runs the
+  `athenaeum` executable (or `ATHENAEUM_BIN`) and, on a click, the opener (`open`, or
+  `ATHENAEUM_OPEN_CMD`), each as an argument list with no shell. The file path passed to
+  the opener comes from athenaeum's payload.
+- **Upgrade steps:** upgrade athenaeum to 0.32.0 or later. If you set `ATHENAEUM_PYTHON`,
+  set `ATHENAEUM_BIN` to the `athenaeum` executable's absolute path instead. To pin this
+  release, install from `Kromatic-Innovation/athenaeum-mod#v0.2.0` (README, "What an
+  install tracks").
 
 ### Changed (breaking)
 
@@ -42,6 +58,9 @@ Not tagged yet.
   ([#4](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/4))
 - CI runs `claude plugin validate .` and `claude plugin test .` on every pull request and
   push to `develop`.
+- Pushing a `v*` tag publishes a GitHub Release whose notes are that version's section of
+  this file, after checking the tag matches `.claude-plugin/plugin.json`.
+  ([#21](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/21))
 
 ## [0.1.0] - 2026-11-28
 
@@ -57,5 +76,5 @@ earlier code.
 - The panel read its data by running athenaeum's own Python: `ATHENAEUM_PYTHON`, or else
   the interpreter named on the first line of the `athenaeum` script on `PATH`.
 
-[Unreleased]: https://github.com/Kromatic-Innovation/athenaeum-mod/commits/develop
-[0.2.0]: https://github.com/Kromatic-Innovation/athenaeum-mod/commits/develop
+[Unreleased]: https://github.com/Kromatic-Innovation/athenaeum-mod/compare/v0.2.0...develop
+[0.2.0]: https://github.com/Kromatic-Innovation/athenaeum-mod/releases/tag/v0.2.0
