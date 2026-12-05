@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { fromError, fromPayload, fromResult, NOT_FOUND, TOO_OLD, warnings, whyLine } from '../hooks/snapshot'
+import { fromError, fromPayload, fromResult, median, NOT_FOUND, precisionText, sparkline, TOO_OLD, trendLine, warnings, whyLine } from '../hooks/snapshot'
 
 const PANE = {
   plugin: 'athenaeum-panel',
@@ -675,4 +675,86 @@ test('an older athenaeum without the new keys shows neither section', async ($, 
   expect(text).toContain('/wiki/p1.md')
   expect(text).not.toContain('Why')
   expect(text).not.toContain('rank ')
+})
+
+// --- Session precision and the recent-session trend (#5) ---
+
+// athenaeum#3733's keys (docs/reference/data-formats.md, "Session precision").
+const PRECISION = {
+  ...PAYLOAD,
+  precision: { pushed: 7, referenced: 3, value: 3 / 7 },
+  recent_precision: [
+    { session_id: 's1', ts: '2026-01-01T00:00:00Z', pushed: 4, referenced: 0, value: 0 },
+    { session_id: 's2', ts: '2026-01-01T01:00:00Z', pushed: 0, referenced: 0, value: null },
+    { session_id: 's3', ts: '2026-01-01T02:00:00Z', pushed: 2, referenced: 1, value: 0.5 },
+    { session_id: 's4', ts: '2026-01-01T03:00:00Z', pushed: 7, referenced: 3, value: 3 / 7 },
+    { session_id: 's5', ts: '2026-01-01T04:00:00Z', pushed: 1, referenced: 1, value: 1 },
+  ],
+}
+
+test('fromPayload: precision and recent_precision map, and are null when absent', () => {
+  const snap = fromPayload(PRECISION, '00:00:00')
+  if (!snap.ok) throw new Error(snap.error)
+  expect(snap.precision).toEqual({ pushed: 7, referenced: 3, value: 3 / 7 })
+  expect(snap.recentPrecision).toHaveLength(5)
+  expect(snap.recentPrecision![0]).toEqual({ sessionId: 's1', ts: '2026-01-01T00:00:00Z', value: 0 })
+  expect(snap.recentPrecision![1]!.value).toBeNull()
+  const old = fromPayload(PAYLOAD, '00:00:00')
+  if (!old.ok) throw new Error(old.error)
+  expect(old.precision).toBeNull()
+  expect(old.recentPrecision).toBeNull()
+  // Null before determination; a malformed object or entry is dropped.
+  const odd = fromPayload({ ...PAYLOAD, precision: null, recent_precision: ['junk', { value: 'x' }] }, '00:00:00')
+  if (!odd.ok) throw new Error(odd.error)
+  expect(odd.precision).toBeNull()
+  expect(odd.recentPrecision).toEqual([{ sessionId: '', ts: '', value: null }])
+  const bad = fromPayload({ ...PAYLOAD, precision: { value: 0.5 } }, '00:00:00')
+  if (!bad.ok) throw new Error(bad.error)
+  expect(bad.precision).toBeNull()
+})
+
+test('precisionText: counts and a rounded percentage, none when nothing was pushed', () => {
+  expect(precisionText({ pushed: 7, referenced: 3, value: 3 / 7 })).toBe('precision 3/7 (43%)')
+  expect(precisionText({ pushed: 2, referenced: 2, value: 1 })).toBe('precision 2/2 (100%)')
+  expect(precisionText({ pushed: 0, referenced: 0, value: null })).toBe('precision 0/0')
+})
+
+test('median, sparkline and trendLine', () => {
+  expect(median([])).toBeNull()
+  expect(median([0.5, 0, 1])).toBe(0.5)
+  expect(median([1, 0, 0.5, 0.25])).toBe(0.375)
+  expect(sparkline([0, null, 0.5, 3 / 7, 1])).toBe('▁·▅▄█')
+  const list = PRECISION.recent_precision.map(r => ({ sessionId: r.session_id, ts: r.ts, value: r.value }))
+  // Median of the four sessions with a value: (3/7 + 0.5) / 2 = 46%.
+  expect(trendLine(list, 60)).toBe('recent 5 · median 46% ▁·▅▄█')
+  // Narrow: the newest sessions are kept.
+  expect(trendLine(list, 'recent 5 · median 46% '.length + 2)).toBe('recent 5 · median 46% ▄█')
+  expect(trendLine([], 60)).toBeNull()
+  expect(trendLine([{ sessionId: 'a', ts: '', value: null }], 60)).toBe('recent 1 ·')
+})
+
+test('the status area shows the session precision and the recent trend', async ($, on) => {
+  const text = await panel($, on, { exitCode: 0, stdout: JSON.stringify(PRECISION) })
+  expect(text).toContain('precision 3/7 (43%)')
+  expect(text).toContain('recent 5 · median 46% ▁·▅▄█')
+})
+
+test('before the session ends the trend still shows, without a session precision', async ($, on) => {
+  const text = await panel($, on, { exitCode: 0, stdout: JSON.stringify({ ...PRECISION, has_reference_determination: false, precision: null }) })
+  expect(text).not.toContain('precision ')
+  expect(text).toContain('recent 5 · median 46%')
+})
+
+test('an older athenaeum without the precision keys shows neither', async ($, on) => {
+  const text = await panel($, on, { exitCode: 0, stdout: JSON.stringify(PAYLOAD) })
+  expect(text).not.toContain('precision')
+  expect(text).not.toContain('recent ')
+  expect(text).not.toContain('median')
+})
+
+test('an empty recent_precision shows no trend', async ($, on) => {
+  const text = await panel($, on, { exitCode: 0, stdout: JSON.stringify({ ...PRECISION, recent_precision: [] }) })
+  expect(text).toContain('precision 3/7 (43%)')
+  expect(text).not.toContain('median')
+  expect(text).not.toContain('recent ')
 })

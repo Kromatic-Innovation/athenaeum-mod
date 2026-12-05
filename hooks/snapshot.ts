@@ -1,6 +1,6 @@
 // Turns what `athenaeum viewer --json` printed (or how it failed) into the panel's Snapshot.
 // Pure functions, no engine calls, so the mapping is testable on its own.
-import type { PageRow, PushTurn, Snapshot, Withheld } from '../types'
+import type { PageRow, Precision, PushTurn, RecentPrecision, Snapshot, Withheld } from '../types'
 
 // The version of athenaeum's documented viewer payload that this panel reads. athenaeum bumps
 // it when a documented key is removed or re-typed; additive keys keep it.
@@ -107,7 +107,30 @@ export function fromPayload(d: Raw, at: string): Snapshot {
         },
     pages: (Array.isArray(d.pages) ? d.pages : []).map((p: Raw) => row(p, p.referenced)),
     skips: skips(d.skips),
+    precision: precision(d.precision),
+    recentPrecision: recentPrecision(d.recent_precision),
   }
+}
+
+// athenaeum#3733's `precision`: `{pushed, referenced, value}`, or null before reference
+// determination has run (and when an older athenaeum does not send the key).
+function precision(v: unknown): Precision | null {
+  if (!isObj(v)) return null
+  const pushed = num(v.pushed)
+  const referenced = num(v.referenced)
+  if (pushed === null || referenced === null) return null
+  return { pushed, referenced, value: num(v.value) }
+}
+
+// athenaeum#3733's `recent_precision`: one entry per recently ended session, oldest first.
+// Null when the key is absent, so the trend hides.
+function recentPrecision(v: unknown): RecentPrecision[] | null {
+  if (!Array.isArray(v)) return null
+  return v.filter(isObj).map(r => ({
+    sessionId: typeof r.session_id === 'string' ? r.session_id : '',
+    ts: typeof r.ts === 'string' ? r.ts : '',
+    value: num(r.value),
+  }))
 }
 
 // The viewer's `skips` key (athenaeum#3732: `[{ts, step, elapsed_ms, budget_ms}]`), or null
@@ -150,4 +173,41 @@ export function whyLine(t: PushTurn, lastTurn: { ts: string; topics: string[] | 
   const of = lastTurn && lastTurn.ts === t.ts && lastTurn.topics ? ` (${t.matchedTerms?.length ?? 0} of ${lastTurn.topics.length} topics)` : ''
   parts.push(t.matchedTerms && t.matchedTerms.length ? `matched ${t.matchedTerms.join(', ')}${of}` : `no topics attributed${of}`)
   return parts.join(' · ')
+}
+
+const pct = (v: number) => `${Math.round(v * 100)}%`
+
+// The status area's precision: `precision 3/7 (43%)`. With nothing pushed athenaeum's value is
+// null, so there is no percentage to give.
+export function precisionText(p: Precision): string {
+  return `precision ${p.referenced}/${p.pushed}${p.value === null ? '' : ` (${pct(p.value)})`}`
+}
+
+// The median of the values, or null when there are none.
+export function median(values: number[]): number | null {
+  if (!values.length) return null
+  const s = [...values].sort((a, b) => a - b)
+  const mid = s.length >> 1
+  return s.length % 2 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2
+}
+
+const BARS = '▁▂▃▄▅▆▇█'
+
+// One character per session, oldest first, on an absolute 0–100% scale so the bars mean the
+// same thing in every panel. A session with no value (nothing pushed) is `·`.
+export function sparkline(values: (number | null)[]): string {
+  return values
+    .map(v => (v === null ? '·' : BARS[Math.min(BARS.length - 1, Math.max(0, Math.floor(v * BARS.length)))]))
+    .join('')
+}
+
+// The trend line: `recent 12 · median 43% ▃▅█▁…`. The sparkline keeps its newest end when the
+// line is wider than `columns`. Null when there are no recent sessions to show.
+export function trendLine(list: RecentPrecision[], columns: number): string | null {
+  if (!list.length) return null
+  const values = list.map(r => r.value)
+  const m = median(values.filter((v): v is number => v !== null))
+  const head = `recent ${list.length}${m === null ? '' : ` · median ${pct(m)}`} `
+  const room = Math.max(0, columns - head.length)
+  return head + sparkline(values.slice(-room || values.length))
 }
