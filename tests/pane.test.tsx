@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { NOT_FOUND, TOO_OLD } from '../hooks/snapshot'
+import { fromPayload, NOT_FOUND, TOO_OLD, warnings } from '../hooks/snapshot'
 
 const PANE = {
   plugin: 'athenaeum-panel',
@@ -281,4 +281,104 @@ test('a last-turn page can be selected too', async ($, on) => {
   expect(text).not.toContain('This session')
   expect(text).toContain('/wiki/t1.md')
   expect(text).toContain('open · scope open')
+})
+
+// A payload with nothing to warn about: model topics, every page resolved, no skips key.
+const HEALTHY = {
+  ...PAYLOAD,
+  last_turn: { ...PAYLOAD.last_turn, extractor: 'model', topics_status: 'ok' },
+}
+const warn = (payload: object) => {
+  const snap = fromPayload(payload, '00:00:00')
+  if (!snap.ok) throw new Error(snap.error)
+  return warnings(snap)
+}
+
+test('warnings: a healthy payload has none', () => {
+  expect(warn(HEALTHY)).toEqual([])
+})
+
+test('warnings: topics that fell back from the model', () => {
+  for (const [extractor, topics_status, expected] of [
+    ['regex_fallback', 'ok', 'topics not from the model (extractor regex_fallback): athenaeum may have lost its API key'],
+    ['regex_only', 'ok', 'topics not from the model (extractor regex_only): athenaeum may have lost its API key'],
+    ['', 'ok', 'topics not from the model (extractor not recorded): athenaeum may have lost its API key'],
+    ['model', 'not_instrumented', 'topics not from the model (topics not_instrumented): athenaeum may have lost its API key'],
+    ['regex_fallback', 'not_instrumented', 'topics not from the model (extractor regex_fallback, topics not_instrumented): athenaeum may have lost its API key'],
+  ]) {
+    expect(warn({ ...HEALTHY, last_turn: { ...HEALTHY.last_turn, extractor, topics_status } })).toEqual([expected])
+  }
+})
+
+test('warnings: a missing topics_status key does not warn on its own', () => {
+  const { topics_status: _, ...lastTurn } = HEALTHY.last_turn
+  expect(warn({ ...HEALTHY, last_turn: lastTurn })).toEqual([])
+})
+
+test('warnings: no last turn means no topics warning', () => {
+  expect(warn({ ...HEALTHY, last_turn: { present: false } })).toEqual([])
+})
+
+test('warnings: unresolved pages are counted', () => {
+  const pages = [page('a', 'pushed'), page('b', 'pushed', { resolved: false, path: '' }), page('c', 'breadcrumb', { resolved: false, path: '' })]
+  expect(warn({ ...HEALTHY, pages })).toEqual(['2 pages unresolved: no wiki file carries the id'])
+  expect(warn({ ...HEALTHY, pages: pages.slice(0, 2) })).toEqual(['1 page unresolved: no wiki file carries the id'])
+})
+
+test('warnings: hook skips show a count and the latest time', () => {
+  const skips = [
+    { ts: '2026-12-05T03:05:00Z', step: 'search', elapsed_ms: 2100, budget_ms: 2000 },
+    { ts: '2026-12-05T03:01:00Z', step: 'topics', elapsed_ms: 900, budget_ms: 800 },
+  ]
+  expect(warn({ ...HEALTHY, skips })).toEqual(['2 recall steps skipped over budget · latest 03:05:00'])
+  expect(warn({ ...HEALTHY, skips: skips.slice(1) })).toEqual(['1 recall step skipped over budget · latest 03:01:00'])
+})
+
+test('warnings: an absent, empty or malformed skips key renders nothing', () => {
+  expect(warn(HEALTHY)).toEqual([])
+  expect(warn({ ...HEALTHY, skips: [] })).toEqual([])
+  expect(warn({ ...HEALTHY, skips: { count: 3 } })).toEqual([])
+  expect(warn({ ...HEALTHY, skips: null })).toEqual([])
+})
+
+const WIDGET = { ...PANE, props: { ...PANE.props, placement: 'widget' } } as const
+
+test('a healthy pane draws no warning', async ($, on) => {
+  const ui = await mountPanel($, on, { exitCode: 0, stdout: JSON.stringify(HEALTHY) })
+  expect(await textOf(ui)).not.toContain('⚠')
+  await ui.unmount()
+})
+
+test('the pane draws the warnings in yellow, right under the status line', async ($, on) => {
+  const payload = { ...HEALTHY, last_turn: { ...HEALTHY.last_turn, extractor: 'regex_fallback' }, skips: [{ ts: '2026-12-05T03:05:00Z', step: 'search', elapsed_ms: 1, budget_ms: 0 }] }
+  const ui = await mountPanel($, on, { exitCode: 0, stdout: JSON.stringify(payload) })
+  const lines = (await ui.findAll({ type: 'Text', text: /^⚠ / })) as { text: string; props: { color?: string } }[]
+  const all: string[] = (await textOf(ui)).split('\n')
+  await ui.unmount()
+  // Under the status line, before the session line.
+  expect(all.indexOf(lines[0]!.text)).toBeGreaterThan(all.findIndex(l => l.includes('server current')))
+  expect(all.indexOf(lines[0]!.text)).toBeLessThan(all.findIndex(l => l.startsWith('session ')))
+  expect(lines.map(l => l.text)).toEqual([
+    '⚠ topics not from the model (extractor regex_fallback): athenaeum may have lost its API key',
+    '⚠ 1 recall step skipped over budget · latest 03:05:00',
+  ])
+  for (const l of lines) expect(l.props.color).toBe('yellow')
+})
+
+test('the minimised widget gets a ! marker only while a warning is active', async ($, on) => {
+  await mountPanel($, on, { exitCode: 0, stdout: JSON.stringify({ ...HEALTHY, pages: [page('x', 'pushed', { resolved: false, path: '' })] }) }).then(ui => ui.unmount())
+  const warned = await $.ui.mount({ ...WIDGET, surface: 'desktop' })
+  const text = await textOf(warned)
+  await warned.unmount()
+  expect(text.startsWith('! ')).toBe(true)
+  expect(text).toContain('1 page')
+})
+
+test('a healthy widget has no ! marker', async ($, on) => {
+  await mountPanel($, on, { exitCode: 0, stdout: JSON.stringify(HEALTHY) }).then(ui => ui.unmount())
+  const ui = await $.ui.mount({ ...WIDGET, surface: 'desktop' })
+  const text = await textOf(ui)
+  await ui.unmount()
+  expect(text).not.toContain('!')
+  expect(text).toContain('6 pages · last turn 1 (42 tok)')
 })
