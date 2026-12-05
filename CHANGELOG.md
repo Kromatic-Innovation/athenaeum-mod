@@ -20,7 +20,8 @@ health warnings.
 - **Security-relevant changes:** the panel no longer imports athenaeum's Python. It runs the
   `athenaeum` executable (or `ATHENAEUM_BIN`) and, on a click, the opener (`open`, or
   `ATHENAEUM_OPEN_CMD`), each as an argument list with no shell. The file path passed to
-  the opener comes from athenaeum's payload.
+  the opener comes from athenaeum's payload; a path that starts with `-` is passed as
+  `./<path>`, so the opener cannot read it as an option.
 - **Upgrade steps:** upgrade athenaeum to 0.32.0 or later. If you set `ATHENAEUM_PYTHON`,
   set `ATHENAEUM_BIN` to the `athenaeum` executable's absolute path instead. To pin this
   release, install from `Kromatic-Innovation/athenaeum-mod#v0.2.0` (README, "What an
