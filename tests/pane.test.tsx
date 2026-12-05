@@ -39,9 +39,15 @@ const PAYLOAD = {
 
 type Run = { exitCode: number; stdout?: string; stderr?: string }
 
+type Opener = { exitCode: number; stderr?: string } | Error
+
 // Opens the pane through /athenaeum with the athenaeum command answering `run` (or failing
-// to start), and returns the drawing's text rows.
-async function panel($: any, on: any, run: Run | Error, argvSeen: string[][] = [], setEnv = true) {
+// to start), and returns the mounted drawing. Any other command (the page opener) answers
+// `opener`. Every argv run is pushed to `argvSeen`; every toast to `toasts`.
+async function mountPanel(
+  $: any, on: any, run: Run | Error,
+  { argvSeen = [], toasts = [], setEnv = true, opener = { exitCode: 0 } }: { argvSeen?: string[][]; toasts?: string[]; setEnv?: boolean; opener?: Opener } = {},
+) {
   if (setEnv) mock.env(on, { HOME: '/home/test' })
   const clock = mock.clock(on)
   on('command.register', () => ({ value: { command: 'athenaeum' } }))
@@ -49,16 +55,28 @@ async function panel($: any, on: any, run: Run | Error, argvSeen: string[][] = [
   on('session.id', () => ({ value: 'sess-1' }))
   on('ui.panes', () => ({ value: [] }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.toast', (_: unknown, e: { text: string }) => {
+    toasts.push(e.text)
+    return { value: undefined }
+  })
   on('process.run', (_: unknown, e: { argv: string[] }) => {
     argvSeen.push([...e.argv])
-    if (run instanceof Error) return { deny: run.message } // the call rejects, as a command that cannot start does
-    return { value: { exitCode: run.exitCode, stdout: run.stdout ?? '', stderr: run.stderr ?? '', isStdoutTruncated: false, isStderrTruncated: false } }
+    const answer = e.argv[1] === 'viewer' ? run : opener
+    if (answer instanceof Error) return { deny: answer.message } // the call rejects, as a command that cannot start does
+    return { value: { exitCode: answer.exitCode, stdout: (answer as Run).stdout ?? '', stderr: answer.stderr ?? '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   await $.command.run({ command: 'athenaeum' })
   await clock.settle()
-  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  const text = (await ui.findAll({ type: 'Text' })).map((n: { text: string }) => n.text).join('\n')
+  return $.ui.mount({ ...PANE, surface: 'desktop' })
+}
+
+const textOf = async (ui: any) => (await ui.findAll({ type: 'Text' })).map((n: { text: string }) => n.text).join('\n')
+
+// Mounts the pane, reads the drawing's text rows, and unmounts.
+async function panel($: any, on: any, run: Run | Error, argvSeen: string[][] = [], setEnv = true) {
+  const ui = await mountPanel($, on, run, { argvSeen, setEnv })
+  const text = await textOf(ui)
   await ui.unmount()
   return text
 }
@@ -115,4 +133,72 @@ test('ATHENAEUM_BIN overrides the executable', async ($, on) => {
   mock.env(on, { HOME: '/home/test', ATHENAEUM_BIN: '/opt/athenaeum/bin/athenaeum' })
   await panel($, on, { exitCode: 0, stdout: JSON.stringify(PAYLOAD) }, argv, false)
   expect(argv[0]?.[0]).toBe('/opt/athenaeum/bin/athenaeum')
+})
+
+// A payload with one resolved and one unresolved page in the session list.
+const OPENABLE = {
+  ...PAYLOAD,
+  pages: [page('p1', 'pushed'), page('p7', 'pulled-cold', { name: 'page-unresolved', resolved: false, path: null })],
+}
+
+test('pressing a resolved page opens its file with `open`', async ($, on) => {
+  const argv: string[][] = []
+  const ui = await mountPanel($, on, { exitCode: 0, stdout: JSON.stringify(OPENABLE) }, { argvSeen: argv })
+  await ui.press({ key: 'open-session-p1' })
+  await ui.unmount()
+  expect(argv.at(-1)).toEqual(['open', '/wiki/p1.md'])
+})
+
+test('a last-turn page is pressable too', async ($, on) => {
+  const argv: string[][] = []
+  const ui = await mountPanel($, on, { exitCode: 0, stdout: JSON.stringify(OPENABLE) }, { argvSeen: argv })
+  await ui.press({ key: 'open-turn-t1' })
+  await ui.unmount()
+  expect(argv.at(-1)).toEqual(['open', '/wiki/t1.md'])
+})
+
+test('an unresolved page is drawn but not pressable', async ($, on) => {
+  const ui = await mountPanel($, on, { exitCode: 0, stdout: JSON.stringify(OPENABLE) })
+  expect(await textOf(ui)).toContain('page-unresolved')
+  expect(await ui.find({ type: 'Button', key: 'open-session-p7' })).toBeUndefined()
+  expect(await ui.find({ type: 'Button', key: 'open-session-p1' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('ATHENAEUM_OPEN_CMD overrides the opener', async ($, on) => {
+  const argv: string[][] = []
+  mock.env(on, { HOME: '/home/test', ATHENAEUM_OPEN_CMD: 'code -r' })
+  const ui = await mountPanel($, on, { exitCode: 0, stdout: JSON.stringify(OPENABLE) }, { argvSeen: argv, setEnv: false })
+  await ui.press({ key: 'open-session-p1' })
+  await ui.unmount()
+  expect(argv.at(-1)).toEqual(['code', '-r', '/wiki/p1.md'])
+})
+
+test('an opener that fails shows its first stderr line as a toast', async ($, on) => {
+  const toasts: string[] = []
+  const ui = await mountPanel($, on, { exitCode: 0, stdout: JSON.stringify(OPENABLE) }, { toasts, opener: { exitCode: 1, stderr: 'The file does not exist.\nmore\n' } })
+  await ui.press({ key: 'open-session-p1' })
+  await ui.unmount()
+  expect(toasts).toEqual(['Could not open /wiki/p1.md: The file does not exist.'])
+})
+
+test('an opener that cannot start shows why as a toast', async ($, on) => {
+  const toasts: string[] = []
+  const ui = await mountPanel($, on, { exitCode: 0, stdout: JSON.stringify(OPENABLE) }, { toasts, opener: new Error('spawn open ENOENT') })
+  await ui.press({ key: 'open-session-p1' })
+  await ui.unmount()
+  expect(toasts).toHaveLength(1)
+  expect(toasts[0]).toContain('Could not open /wiki/p1.md:')
+  expect(toasts[0]).toContain('ENOENT')
+})
+
+test('the terminal draws the pressable rows too', async ($, on) => {
+  const argv: string[][] = []
+  mock.env(on, { HOME: '/home/test' })
+  const ui0 = await mountPanel($, on, { exitCode: 0, stdout: JSON.stringify(OPENABLE) }, { argvSeen: argv, setEnv: false })
+  await ui0.unmount()
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  await ui.press({ key: 'open-session-p1' })
+  await ui.unmount()
+  expect(argv.at(-1)).toEqual(['open', '/wiki/p1.md'])
 })
