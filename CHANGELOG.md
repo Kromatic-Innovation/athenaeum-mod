@@ -11,6 +11,9 @@ version is the one in `.claude-plugin/plugin.json`.
 - SECURITY.md (how to report a vulnerability privately, and which versions get fixes)
   and CONTRIBUTING.md (the CI checks to run locally, and the local type-check).
   ([#30](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/30))
+- CONTRIBUTING.md, "Releasing": the release checklist. The local `tsc` type-check is a
+  required step before every release tag, because CI cannot type-check.
+  ([#31](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/31))
 
 ### Changed
 

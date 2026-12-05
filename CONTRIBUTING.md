@@ -41,3 +41,20 @@ npx -p typescript@5.6.3 tsc -p .
 
 It must finish with no errors. Run it before you open a pull request that changes
 `hooks/`, `tests/` or `types/`.
+
+## Releasing
+
+A release is a `v*` tag. Pushing it runs `.github/workflows/release.yml`, which checks the tag
+matches `.claude-plugin/plugin.json`'s version and publishes a GitHub Release whose notes are
+that version's CHANGELOG section. Before you push the tag, on the commit you will tag:
+
+1. `.claude-plugin/plugin.json` has the new version, and CHANGELOG.md has a non-empty
+   `## [X.Y.Z] - YYYY-MM-DD` section for it.
+2. CI is green on that commit.
+3. **The local type-check passes:** `npx -p typescript@5.6.3 tsc -p .` (see "Type-check
+   locally") finishes with no errors. This is required, not optional: CI cannot type-check,
+   so type drift against Claude Code's engine would otherwise ship green. Record that you
+   ran it, and the Claude Code version whose types you checked against (`claude
+   --version`), in the release issue or pull request.
+
+Then tag the commit (`git tag -a vX.Y.Z <sha>`) and push the tag.
