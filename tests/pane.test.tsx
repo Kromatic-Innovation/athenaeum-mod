@@ -208,7 +208,8 @@ const DETAILED = {
   ...PAYLOAD,
   pages: [
     page('d1', 'pushed-recalled', { name: 'page-full', description: 'What the full page is about.', tier: 'core', scope: 'personal', token_cost: 77, referenced: true, push_turns: [2, 5] }),
-    { id: 'd2', name: 'page-bare', classification: 'pulled-cold', token_cost: 3, resolved: false, path: null, referenced: null },
+    // athenaeum's documented unresolved row: path "" (docs/reference/data-formats.md, Page row).
+    { id: 'd2', name: 'page-bare', classification: 'pulled-cold', token_cost: 3, resolved: false, path: '', referenced: null },
   ],
 }
 
