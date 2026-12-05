@@ -157,6 +157,15 @@ test('a last-turn page is pressable too', async ($, on) => {
   expect(argv.at(-1)).toEqual(['open', '/wiki/t1.md'])
 })
 
+test('a path that starts with `-` is passed so the opener cannot read it as an option', async ($, on) => {
+  const argv: string[][] = []
+  const dashed = { ...OPENABLE, pages: [page('p1', 'pushed', { path: '-rf.md' })] }
+  const ui = await mountPanel($, on, { exitCode: 0, stdout: JSON.stringify(dashed) }, { argvSeen: argv })
+  await ui.press({ key: 'open-session-p1' })
+  await ui.unmount()
+  expect(argv.at(-1)).toEqual(['open', './-rf.md'])
+})
+
 test('an unresolved page is drawn but not pressable', async ($, on) => {
   const ui = await mountPanel($, on, { exitCode: 0, stdout: JSON.stringify(OPENABLE) })
   expect(await textOf(ui)).toContain('page-unresolved')
