@@ -20,7 +20,11 @@ const row = (p: Raw, referenced: boolean | null | undefined): PageRow => ({
   cls: p.classification ?? '',
   tokens: p.token_cost || 0,
   referenced: referenced ?? null,
-  path: p.path ?? null,
+  path: typeof p.path === 'string' && p.path ? p.path : null, // athenaeum sends "" for an unresolved page
+  description: typeof p.description === 'string' && p.description ? p.description : null,
+  tier: typeof p.tier === 'string' && p.tier ? p.tier : null,
+  scope: typeof p.scope === 'string' && p.scope ? p.scope : null,
+  pushTurns: Array.isArray(p.push_turns) ? p.push_turns.filter((t: unknown) => typeof t === 'number') : null,
 })
 
 const len = (v: unknown) => (Array.isArray(v) ? v.length : 0)

@@ -29,7 +29,10 @@ For the current Claude Code session, the same data `athenaeum demo` serves:
   - `crumb` (cyan): pulled through a `related:` link on a pushed page
   - `push` (blue): pushed, not taken up (neutral)
   - once the session ends, a check mark or cross for whether each page was referenced
-  - click a page to open its markdown file (see Configuration)
+  - click a page to open its markdown file (see Configuration), or click the `›` before it
+    for its details: description, what its tag means, tier and scope, token cost, path,
+    whether it was referenced, and the turns that pushed it. Each shows only when athenaeum
+    reports it. **Open** opens the file; **Back** returns to the list.
 - **Minimised** (desktop app widget): one line, such as `39 pages · last turn 7 (559 tok)`.
 
 `/athenaeum` opens or closes it. It does no work while closed. While open it refreshes after
