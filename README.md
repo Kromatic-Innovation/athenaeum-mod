@@ -27,7 +27,10 @@ For the current Claude Code session, the same data `athenaeum demo` serves:
   wiki file, and recall steps the hook skipped for running over budget (shown once athenaeum
   reports them; older versions simply show nothing).
 - **Last turn:** time, search backend, how topics were extracted, the topics, token cost,
-  and each page pushed.
+  and each page pushed. Below them, a collapsed **Withheld** line gives how many candidates
+  the push left out; click it for the near misses, each with its reason (`below floor`,
+  `cap` or `budget`), its score and its name, or its id when athenaeum could not resolve it.
+  A near miss that resolves to a file opens like any other page.
 - **This session:** pushed / pulled / both counts, then every page with a coloured tag:
   - `cold` (red): pulled with no push leading to it, a recall miss
   - `used` (green): pushed, then recalled by the session
@@ -36,8 +39,12 @@ For the current Claude Code session, the same data `athenaeum demo` serves:
   - once the session ends, a check mark or cross for whether each page was referenced
   - click a page to open its markdown file (see Configuration), or click the `›` before it
     for its details: description, what its tag means, tier and scope, token cost, path,
-    whether it was referenced, and the turns that pushed it. Each shows only when athenaeum
-    reports it. **Open** opens the file; **Back** returns to the list.
+    whether it was referenced, and **Why**: one line per turn that pushed it, with the time,
+    its rank in that push, its score and the topics that matched it (for the last turn, also
+    out of how many topics). Scores are the search backend's own and are not comparable
+    across backends. Each shows only when athenaeum reports it; Why and Withheld need an
+    athenaeum that records them
+    ([athenaeum#3731](https://github.com/Kromatic-Innovation/athenaeum/issues/3731)). **Open** opens the file; **Back** returns to the list.
 - **Minimised** (desktop app widget): one line, such as `39 pages · last turn 7 (559 tok)`,
   starting with `!` while any warning is active.
 

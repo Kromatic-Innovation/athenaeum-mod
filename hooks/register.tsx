@@ -9,16 +9,18 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { PageRow } from '../types'
 import { openPage } from './open'
-import { fromError, fromResult, warnings } from './snapshot'
+import { fromError, fromResult, warnings, whyLine } from './snapshot'
 
 const PANE = 'athenaeum'
 const TITLE = 'Athenaeum'
 const REFRESH_MS = 20_000
 
-const snapshot = atom({ plugin: 'athenaeum-panel', key: 'snapshot' } as const, null, { shape: 'snapshot-3' })
+const snapshot = atom({ plugin: 'athenaeum-panel', key: 'snapshot' } as const, null, { shape: 'snapshot-4' })
 const isLoading = atom({ plugin: 'athenaeum-panel', key: 'isLoading' } as const, false)
 // The page whose detail view is shown in place of the session list, or null.
 const selected = atom({ plugin: 'athenaeum-panel', key: 'selected' } as const, null)
+// Whether the last turn's Withheld list is expanded. Collapsed by default.
+const withheldOpen = atom({ plugin: 'athenaeum-panel', key: 'withheldOpen' } as const, false)
 
 // The viewer's classifications, most interesting first, with a short tag and a colour.
 const CLASSES: Record<string, { tag: string; color: string; meaning: string }> = {
@@ -30,6 +32,9 @@ const CLASSES: Record<string, { tag: string; color: string; meaning: string }> =
   'pulled-no-edges': { tag: 'pull', color: 'yellow', meaning: 'pulled; pushed pages had no links' },
 }
 const cls = (c: string) => CLASSES[c] ?? { tag: c, color: 'gray', meaning: c }
+
+// Why a withheld candidate was not pushed (athenaeum's `reason`).
+const REASONS: Record<string, string> = { below_floor: 'below floor', cap: 'cap', budget: 'budget' }
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
@@ -61,6 +66,7 @@ export const register: Register = on => {
     const snap = await read($, snapshot)
     const loading = await read($, isLoading)
     const selectedId = await read($, selected)
+    const showWithheld = await read($, withheldOpen)
     const width = e.props.bodyColumns
 
     if (!snap) return <Text dimColor>{loading ? 'Loading…' : 'No data yet.'}</Text>
@@ -143,7 +149,14 @@ export const register: Register = on => {
           {line('tokens', String(p.tokens))}
           {line('path', path ?? '(unresolved: no file)')}
           {snap.hasReference && p.referenced !== null && line('referenced', p.referenced ? 'yes ✓' : 'no ✗')}
-          {p.pushTurns && p.pushTurns.length > 0 && line('pushed on turns', p.pushTurns.join(', '))}
+          {p.pushTurns && p.pushTurns.length > 0 && (
+            <Box flexDirection="column">
+              <Text bold>Why</Text>
+              {p.pushTurns.map(t => (
+                <Text wrap="wrap">{whyLine(t, lt)}</Text>
+              ))}
+            </Box>
+          )}
           <Box flexDirection="row" gap={1}>
             {path && <Button key="detail-open" label="Open" onPress={() => openPage($, path)} />}
             <Button key="detail-back" label="Back" onPress={() => update($, selected, () => null)} />
@@ -151,6 +164,39 @@ export const register: Register = on => {
         </Box>
       )
     }
+    // The last turn's near misses: a toggle with the total, then (expanded) one row per listed
+    // candidate. A candidate the session list resolves to a file opens like any other row.
+    const withheldList = (list: NonNullable<NonNullable<typeof lt>['withheld']>, total: number) => (
+      <Box flexDirection="column">
+        <Button key="withheld-toggle" plain onPress={() => update($, withheldOpen, v => !v)}>
+          <Text dimColor wrap="truncate-end">{`${showWithheld ? '▾' : '▸'} Withheld ${total}${total > list.length ? ` (top ${list.length} listed)` : ''}`}</Text>
+        </Button>
+        {showWithheld &&
+          list.map(w => {
+            const known = snap.pages.find(p => p.id === w.id)
+            const path = known?.path ?? null
+            const label = [
+              <Text color="yellow">{(REASONS[w.reason] ?? (w.reason || '?')).padEnd(12)}</Text>,
+              <Text dimColor>{`${w.score === null ? '' : String(w.score)} `.padStart(9)}</Text>,
+              <Text>{known?.name || w.id}</Text>,
+            ]
+            return (
+              <Box key={`withheld-${w.id}`} flexDirection="row" height={1} overflow="hidden">
+                {path ? (
+                  <Button key={`open-withheld-${w.id}`} plain onPress={() => openPage($, path)}>
+                    <Text wrap="truncate-end">{label}</Text>
+                  </Button>
+                ) : (
+                  <Text dimColor wrap="truncate-end">
+                    {label}
+                  </Text>
+                )}
+              </Box>
+            )
+          })}
+      </Box>
+    )
+
     // The selected page, from the session list first. A page that has since left both lists
     // shows the session list again.
     const chosen = selectedId === null ? undefined : snap.pages.find(p => p.id === selectedId) ?? lt?.items.find(p => p.id === selectedId)
@@ -178,6 +224,7 @@ export const register: Register = on => {
               <Text>{lt.topics ? lt.topics.join(', ') || '(none)' : '(not instrumented)'}</Text>
             </Text>
             {lt.items.map(p => page(p, false, 'turn'))}
+            {lt.withheld && withheldList(lt.withheld, lt.withheldTotal ?? lt.withheld.length)}
           </Box>
         )}
 

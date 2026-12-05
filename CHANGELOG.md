@@ -8,6 +8,13 @@ version is the one in `.claude-plugin/plugin.json`.
 
 ### Added
 
+- The detail view gains a **Why** section: one line per turn that pushed the page, with
+  the time, rank, score and matched topics. The last turn gains a collapsible **Withheld**
+  list of near misses, with their reason, score and total count; one that resolves to a
+  file opens like any other page. Both read athenaeum#3731's additive viewer keys and are
+  hidden against an athenaeum that does not send them.
+  ([#6](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/6))
+
 - SECURITY.md (how to report a vulnerability privately, and which versions get fixes)
   and CONTRIBUTING.md (the CI checks to run locally, and the local type-check).
   ([#30](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/30))
@@ -20,6 +27,11 @@ version is the one in `.claude-plugin/plugin.json`.
   ([#32](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/32))
 
 ### Changed
+
+- `push_turns` is read as athenaeum's documented object shape (`{ts, score, rank,
+  matched_terms}`) instead of a list of turn numbers, which athenaeum never sent. The
+  detail view's "pushed on turns" line is replaced by Why.
+  ([#6](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/6))
 
 - CHANGELOG: the 0.1.0 entry is now headed `0.1.0 (never released)` and opens by
   saying no such release exists, so it cannot be read as a published version.

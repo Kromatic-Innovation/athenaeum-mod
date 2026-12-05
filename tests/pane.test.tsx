@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { fromError, fromPayload, fromResult, NOT_FOUND, TOO_OLD, warnings } from '../hooks/snapshot'
+import { fromError, fromPayload, fromResult, NOT_FOUND, TOO_OLD, warnings, whyLine } from '../hooks/snapshot'
 
 const PANE = {
   plugin: 'athenaeum-panel',
@@ -216,7 +216,12 @@ test('the terminal draws the pressable rows too', async ($, on) => {
 const DETAILED = {
   ...PAYLOAD,
   pages: [
-    page('d1', 'pushed-recalled', { name: 'page-full', description: 'What the full page is about.', tier: 'core', scope: 'personal', token_cost: 77, referenced: true, push_turns: [2, 5] }),
+    page('d1', 'pushed-recalled', { name: 'page-full', description: 'What the full page is about.', tier: 'core', scope: 'personal', token_cost: 77, referenced: true,
+      // athenaeum#3731's shape (docs/reference/data-formats.md, "Why pushed / why not").
+      push_turns: [
+        { ts: '2026-01-02T03:00:00Z', score: -7.25, rank: 2, matched_terms: ['alpha'] },
+        { ts: '2026-01-02T03:04:05Z', score: 0.3141, rank: 1, matched_terms: null },
+      ] }),
     // athenaeum's documented unresolved row: path "" (docs/reference/data-formats.md, Page row).
     { id: 'd2', name: 'page-bare', classification: 'pulled-cold', token_cost: 3, resolved: false, path: '', referenced: null },
   ],
@@ -237,7 +242,10 @@ test('selecting a page shows its detail view in place of the session list', asyn
   expect(text).toContain('77')
   expect(text).toContain('/wiki/d1.md')
   expect(text).toContain('referenced yes ✓')
-  expect(text).toContain('2, 5')
+  expect(text).toContain('Why')
+  expect(text).toContain('03:00:00 · rank 2 · score -7.25 · matched alpha')
+  // The last turn's line also says how many of that turn's topics matched.
+  expect(text).toContain('03:04:05 · rank 1 · score 0.3141 · no topics attributed (0 of 2 topics)')
 })
 
 test('a section appears only when its data is present', async ($, on) => {
@@ -246,7 +254,7 @@ test('a section appears only when its data is present', async ($, on) => {
   const text = await textOf(ui)
   expect(text).toContain('page-bare')
   expect(text).toContain('(unresolved: no file)')
-  for (const absent of ['tier', 'referenced yes', 'referenced no', 'pushed on turns', 'What the full page']) expect(text).not.toContain(absent)
+  for (const absent of ['tier', 'referenced yes', 'referenced no', 'Why', 'rank ', 'What the full page']) expect(text).not.toContain(absent)
   // No file, so no Open; Back is still there.
   expect(await ui.find({ type: 'Button', key: 'detail-open' })).toBeUndefined()
   expect(await ui.find({ type: 'Button', key: 'detail-back' })).toBeDefined()
@@ -259,7 +267,7 @@ test('referenced is shown only once reference determination has run', async ($, 
   const text = await textOf(ui)
   await ui.unmount()
   expect(text).not.toContain('referenced yes')
-  expect(text).toContain('2, 5')
+  expect(text).toContain('rank 2')
 })
 
 test('Back returns to the session list', async ($, on) => {
@@ -549,4 +557,122 @@ test('a refresh that starts while one is running does not run athenaeum again', 
   await ui.unmount()
   expect(argv).toHaveLength(1)
   expect(text).toContain('server current')
+})
+
+// --- Why pushed / withheld near misses (#6) ---
+
+test('fromPayload: push_turns maps athenaeum#3731 objects, and is null when absent', () => {
+  const snap = fromPayload(DETAILED, '00:00:00')
+  if (!snap.ok) throw new Error(snap.error)
+  expect(snap.pages[0]!.pushTurns).toEqual([
+    { ts: '2026-01-02T03:00:00Z', score: -7.25, rank: 2, matchedTerms: ['alpha'] },
+    { ts: '2026-01-02T03:04:05Z', score: 0.3141, rank: 1, matchedTerms: null },
+  ])
+  expect(snap.pages[1]!.pushTurns).toBeNull()
+  // A field the push record lacked is null; entries of another shape are dropped.
+  const odd = fromPayload({ ...PAYLOAD, pages: [page('o', 'pushed', { push_turns: [3, { ts: '2026-01-02T03:00:00Z', score: null, rank: null }] })] }, '00:00:00')
+  if (!odd.ok) throw new Error(odd.error)
+  expect(odd.pages[0]!.pushTurns).toEqual([{ ts: '2026-01-02T03:00:00Z', score: null, rank: null, matchedTerms: null }])
+})
+
+test('fromPayload: last_turn.withheld maps, and both keys are null when absent', () => {
+  const withheld = [{ id: 'w1', score: -1.5, reason: 'cap' }, { id: 'w2', score: null, reason: 'below_floor' }, { score: 1 }, 'junk']
+  const snap = fromPayload({ ...PAYLOAD, last_turn: { ...PAYLOAD.last_turn, withheld, withheld_total: 14 } }, '00:00:00')
+  if (!snap.ok) throw new Error(snap.error)
+  expect(snap.lastTurn?.withheld).toEqual([{ id: 'w1', score: -1.5, reason: 'cap' }, { id: 'w2', score: null, reason: 'below_floor' }])
+  expect(snap.lastTurn?.withheldTotal).toBe(14)
+  const old = fromPayload(PAYLOAD, '00:00:00')
+  if (!old.ok) throw new Error(old.error)
+  expect(old.lastTurn?.withheld).toBeNull()
+  expect(old.lastTurn?.withheldTotal).toBeNull()
+})
+
+test('whyLine: each part only when the push record had it', () => {
+  const t = { ts: '2026-01-02T03:00:00Z', score: -7.25, rank: 2, matchedTerms: ['alpha', 'beta'] }
+  expect(whyLine(t, null)).toBe('03:00:00 · rank 2 · score -7.25 · matched alpha, beta')
+  expect(whyLine(t, { ts: '2026-01-02T03:00:00Z', topics: ['alpha', 'beta', 'gamma'] })).toBe('03:00:00 · rank 2 · score -7.25 · matched alpha, beta (2 of 3 topics)')
+  expect(whyLine(t, { ts: '2026-01-02T09:00:00Z', topics: ['alpha'] })).toBe('03:00:00 · rank 2 · score -7.25 · matched alpha, beta')
+  expect(whyLine({ ts: '', score: null, rank: null, matchedTerms: null }, null)).toBe('? · no topics attributed')
+})
+
+test('a page with an empty push_turns (only pulled) has no Why section', async ($, on) => {
+  const payload = { ...DETAILED, pages: [page('e1', 'pulled-cold', { name: 'page-pulled', push_turns: [] })] }
+  const ui = await mountPanel($, on, { exitCode: 0, stdout: JSON.stringify(payload) })
+  await ui.press({ key: 'info-session-e1' })
+  const text = await textOf(ui)
+  await ui.unmount()
+  expect(text).toContain('page-pulled')
+  expect(text).not.toContain('Why')
+})
+
+// A last turn with three listed near misses out of 12: one resolves to a session page.
+const WITHHELD = {
+  ...PAYLOAD,
+  last_turn: {
+    ...PAYLOAD.last_turn,
+    withheld: [
+      { id: 'p1', score: -2.5, reason: 'cap' },
+      { id: 'opaque-9', score: -1.25, reason: 'budget' },
+      { id: 'opaque-10', score: 0.5, reason: 'below_floor' },
+    ],
+    withheld_total: 12,
+  },
+}
+
+test('the Withheld list is collapsed to its total, and expands to one row per candidate', async ($, on) => {
+  const ui = await mountPanel($, on, { exitCode: 0, stdout: JSON.stringify(WITHHELD) })
+  const collapsed = await textOf(ui)
+  expect(collapsed).toContain('▸ Withheld 12 (top 3 listed)')
+  expect(collapsed).not.toContain('opaque-9')
+  await ui.press({ key: 'withheld-toggle' })
+  const open = await textOf(ui)
+  expect(open).toContain('▾ Withheld 12 (top 3 listed)')
+  // The resolved candidate shows its name; the others their id.
+  expect(open).toContain('page-pushed')
+  expect(open).toMatch(/cap\s+-2\.5/)
+  expect(open).toMatch(/budget\s+-1\.25/)
+  expect(open).toContain('opaque-9')
+  expect(open).toMatch(/below floor\s+0\.5/)
+  expect(open).toContain('opaque-10')
+  await ui.press({ key: 'withheld-toggle' })
+  expect(await textOf(ui)).not.toContain('opaque-9')
+  await ui.unmount()
+})
+
+test('a withheld candidate that resolves to a path opens like any other row; the rest are not pressable', async ($, on) => {
+  const argv: string[][] = []
+  const ui = await mountPanel($, on, { exitCode: 0, stdout: JSON.stringify(WITHHELD) }, { argvSeen: argv })
+  await ui.press({ key: 'withheld-toggle' })
+  expect(await ui.find({ type: 'Button', key: 'open-withheld-opaque-9' })).toBeUndefined()
+  await ui.press({ key: 'open-withheld-p1' })
+  await ui.unmount()
+  expect(argv.at(-1)).toEqual(['open', '/wiki/p1.md'])
+})
+
+test('withheld with no total says the listed count', async ($, on) => {
+  const { withheld_total: _, ...lt } = WITHHELD.last_turn
+  const ui = await mountPanel($, on, { exitCode: 0, stdout: JSON.stringify({ ...WITHHELD, last_turn: lt }) })
+  const text = await textOf(ui)
+  await ui.unmount()
+  expect(text).toContain('▸ Withheld 3')
+  expect(text).not.toContain('top 3 listed')
+})
+
+test('an empty withheld list says 0', async ($, on) => {
+  const ui = await mountPanel($, on, { exitCode: 0, stdout: JSON.stringify({ ...WITHHELD, last_turn: { ...WITHHELD.last_turn, withheld: [], withheld_total: 0 } }) })
+  const text = await textOf(ui)
+  await ui.unmount()
+  expect(text).toContain('▸ Withheld 0')
+})
+
+test('an older athenaeum without the new keys shows neither section', async ($, on) => {
+  const ui = await mountPanel($, on, { exitCode: 0, stdout: JSON.stringify(PAYLOAD) })
+  expect(await textOf(ui)).not.toContain('Withheld')
+  expect(await ui.find({ type: 'Button', key: 'withheld-toggle' })).toBeUndefined()
+  await ui.press({ key: 'info-session-p1' })
+  const text = await textOf(ui)
+  await ui.unmount()
+  expect(text).toContain('/wiki/p1.md')
+  expect(text).not.toContain('Why')
+  expect(text).not.toContain('rank ')
 })
