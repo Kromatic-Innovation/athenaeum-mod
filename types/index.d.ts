@@ -5,6 +5,10 @@ export type PageRow = {
   tokens: number
   referenced: boolean | null // null until session-end reference determination runs
   path: string | null
+  description: string | null
+  tier: string | null
+  scope: string | null
+  pushTurns: number[] | null // the turns that pushed it; null when the viewer does not say
 }
 
 export type LastTurn = {
@@ -31,6 +35,6 @@ export type Snapshot =
 
 declare module 'claude-code' {
   interface PluginState {
-    'athenaeum-panel': { snapshot: Shaped<Snapshot | null>; isLoading: boolean }
+    'athenaeum-panel': { snapshot: Shaped<Snapshot | null>; isLoading: boolean; selected: string | null }
   }
 }

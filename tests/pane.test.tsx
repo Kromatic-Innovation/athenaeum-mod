@@ -202,3 +202,82 @@ test('the terminal draws the pressable rows too', async ($, on) => {
   await ui.unmount()
   expect(argv.at(-1)).toEqual(['open', '/wiki/p1.md'])
 })
+
+// A payload whose session pages carry the detail fields: one with all of them, one bare.
+const DETAILED = {
+  ...PAYLOAD,
+  pages: [
+    page('d1', 'pushed-recalled', { name: 'page-full', description: 'What the full page is about.', tier: 'core', scope: 'personal', token_cost: 77, referenced: true, push_turns: [2, 5] }),
+    { id: 'd2', name: 'page-bare', classification: 'pulled-cold', token_cost: 3, resolved: false, path: null, referenced: null },
+  ],
+}
+
+test('selecting a page shows its detail view in place of the session list', async ($, on) => {
+  const ui = await mountPanel($, on, { exitCode: 0, stdout: JSON.stringify(DETAILED) })
+  expect(await textOf(ui)).toContain('This session')
+  await ui.press({ key: 'info-session-d1' })
+  const text = await textOf(ui)
+  await ui.unmount()
+  expect(text).not.toContain('This session')
+  expect(text).toContain('page-full')
+  expect(text).toContain('What the full page is about.')
+  expect(text).toContain('used')
+  expect(text).toContain('pushed, then recalled by the session')
+  expect(text).toContain('core · scope personal')
+  expect(text).toContain('77')
+  expect(text).toContain('/wiki/d1.md')
+  expect(text).toContain('referenced yes ✓')
+  expect(text).toContain('2, 5')
+})
+
+test('a section appears only when its data is present', async ($, on) => {
+  const ui = await mountPanel($, on, { exitCode: 0, stdout: JSON.stringify({ ...DETAILED, has_reference_determination: false }) })
+  await ui.press({ key: 'info-session-d2' })
+  const text = await textOf(ui)
+  expect(text).toContain('page-bare')
+  expect(text).toContain('(unresolved: no file)')
+  for (const absent of ['tier', 'referenced yes', 'referenced no', 'pushed on turns', 'What the full page']) expect(text).not.toContain(absent)
+  // No file, so no Open; Back is still there.
+  expect(await ui.find({ type: 'Button', key: 'detail-open' })).toBeUndefined()
+  expect(await ui.find({ type: 'Button', key: 'detail-back' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('referenced is shown only once reference determination has run', async ($, on) => {
+  const ui = await mountPanel($, on, { exitCode: 0, stdout: JSON.stringify({ ...DETAILED, has_reference_determination: false }) })
+  await ui.press({ key: 'info-session-d1' })
+  const text = await textOf(ui)
+  await ui.unmount()
+  expect(text).not.toContain('referenced yes')
+  expect(text).toContain('2, 5')
+})
+
+test('Back returns to the session list', async ($, on) => {
+  const ui = await mountPanel($, on, { exitCode: 0, stdout: JSON.stringify(DETAILED) })
+  await ui.press({ key: 'info-session-d1' })
+  await ui.press({ key: 'detail-back' })
+  const text = await textOf(ui)
+  await ui.unmount()
+  expect(text).toContain('This session')
+  expect(text).toContain('page-bare')
+  expect(text).not.toContain('What the full page is about.')
+})
+
+test('Open in the detail view runs the opener with the path', async ($, on) => {
+  const argv: string[][] = []
+  const ui = await mountPanel($, on, { exitCode: 0, stdout: JSON.stringify(DETAILED) }, { argvSeen: argv })
+  await ui.press({ key: 'info-session-d1' })
+  await ui.press({ key: 'detail-open' })
+  await ui.unmount()
+  expect(argv.at(-1)).toEqual(['open', '/wiki/d1.md'])
+})
+
+test('a last-turn page can be selected too', async ($, on) => {
+  const ui = await mountPanel($, on, { exitCode: 0, stdout: JSON.stringify(DETAILED) })
+  await ui.press({ key: 'info-turn-t1' })
+  const text = await textOf(ui)
+  await ui.unmount()
+  expect(text).not.toContain('This session')
+  expect(text).toContain('/wiki/t1.md')
+  expect(text).toContain('open · scope open')
+})

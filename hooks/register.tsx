@@ -15,8 +15,10 @@ const PANE = 'athenaeum'
 const TITLE = 'Athenaeum'
 const REFRESH_MS = 20_000
 
-const snapshot = atom({ plugin: 'athenaeum-panel', key: 'snapshot' } as const, null, { shape: 'snapshot-1' })
+const snapshot = atom({ plugin: 'athenaeum-panel', key: 'snapshot' } as const, null, { shape: 'snapshot-2' })
 const isLoading = atom({ plugin: 'athenaeum-panel', key: 'isLoading' } as const, false)
+// The page whose detail view is shown in place of the session list, or null.
+const selected = atom({ plugin: 'athenaeum-panel', key: 'selected' } as const, null)
 
 // The viewer's classifications, most interesting first, with a short tag and a colour.
 const CLASSES: Record<string, { tag: string; color: string; meaning: string }> = {
@@ -58,6 +60,7 @@ export const register: Register = on => {
     const { Box, Text, Button } = $.ui.resolve(e)
     const snap = await read($, snapshot)
     const loading = await read($, isLoading)
+    const selectedId = await read($, selected)
     const width = e.props.bodyColumns
 
     if (!snap) return <Text dimColor>{loading ? 'Loading…' : 'No data yet.'}</Text>
@@ -83,8 +86,9 @@ export const register: Register = on => {
     }
 
     const stale = snap.server.state !== 'current'
-    // One line per page. A resolved page is a Button that opens its file; an unresolved one
-    // (no path) is drawn dim and is not pressable. `list` keeps keys unique across the two lists.
+    // One line per page: a `›` Button that shows the page's details, then the page itself.
+    // A resolved page is a Button that opens its file; an unresolved one (no path) is drawn
+    // dim and is not pressable. `list` keeps keys unique across the two lists.
     const page = (p: PageRow, showRef: boolean, list: string) => {
       const c = cls(p.cls)
       const ref = !showRef ? '' : p.referenced === null ? '' : p.referenced ? ' ✓' : ' ✗'
@@ -95,21 +99,59 @@ export const register: Register = on => {
         <Text color={p.referenced ? 'green' : 'gray'}>{ref}</Text>,
       ]
       const path = p.path
-      if (!path) {
-        return (
-          <Text key={`${list}-${p.id}`} dimColor wrap="truncate-end">
-            {parts}
-          </Text>
-        )
-      }
       return (
-        <Box key={`${list}-${p.id}`} flexDirection="row" height={1} overflow="hidden">
-          <Button key={`open-${list}-${p.id}`} label={`Open ${p.name}`} plain onPress={() => openPage($, path)}>
-            <Text wrap="truncate-end">{parts}</Text>
+        <Box key={`${list}-${p.id}`} flexDirection="row" gap={1} height={1} overflow="hidden">
+          <Button key={`info-${list}-${p.id}`} plain dimColor onPress={() => update($, selected, () => p.id)}>
+            ›
           </Button>
+          {path ? (
+            <Button key={`open-${list}-${p.id}`} plain onPress={() => openPage($, path)}>
+              <Text wrap="truncate-end">{parts}</Text>
+            </Button>
+          ) : (
+            <Text dimColor wrap="truncate-end">
+              {parts}
+            </Text>
+          )}
         </Box>
       )
     }
+
+    // The detail view of one page: each section only when its data is present.
+    const detail = (p: PageRow) => {
+      const c = cls(p.cls)
+      const path = p.path
+      const line = (label: string, value: string) => (
+        <Text wrap="wrap">
+          <Text dimColor>{`${label} `}</Text>
+          <Text>{value}</Text>
+        </Text>
+      )
+      return (
+        <Box flexDirection="column">
+          <Text bold wrap="wrap">{p.name}</Text>
+          {p.description && <Text wrap="wrap">{p.description}</Text>}
+          {p.cls && (
+            <Text wrap="wrap">
+              <Text color={c.color}>{c.tag}</Text>
+              <Text dimColor>{` ${c.meaning}`}</Text>
+            </Text>
+          )}
+          {(p.tier || p.scope) && line('tier', `${p.tier ?? '?'} · scope ${p.scope ?? '?'}`)}
+          {line('tokens', String(p.tokens))}
+          {line('path', path ?? '(unresolved: no file)')}
+          {snap.hasReference && p.referenced !== null && line('referenced', p.referenced ? 'yes ✓' : 'no ✗')}
+          {p.pushTurns && p.pushTurns.length > 0 && line('pushed on turns', p.pushTurns.join(', '))}
+          <Box flexDirection="row" gap={1}>
+            {path && <Button key="detail-open" label="Open" onPress={() => openPage($, path)} />}
+            <Button key="detail-back" label="Back" onPress={() => update($, selected, () => null)} />
+          </Box>
+        </Box>
+      )
+    }
+    // The selected page, from the session list first. A page that has since left both lists
+    // shows the session list again.
+    const chosen = selectedId === null ? undefined : snap.pages.find(p => p.id === selectedId) ?? lt?.items.find(p => p.id === selectedId)
     const used = new Set(snap.pages.map(p => p.cls))
 
     return (
@@ -135,19 +177,25 @@ export const register: Register = on => {
         )}
 
         <Text> </Text>
-        <Text wrap="truncate-end">
-          <Text bold>This session</Text>
-          <Text dimColor>{` ${snap.pages.length} pages · ${snap.counts.pushed} pushed · ${snap.counts.pulled} pulled · ${snap.counts.overlap} both${snap.counts.unknown ? ` · ${snap.counts.unknown} unknown` : ''}`}</Text>
-        </Text>
-        {snap.pages.map(p => page(p, snap.hasReference, 'session'))}
+        {chosen ? (
+          detail(chosen)
+        ) : (
+          <Box flexDirection="column">
+            <Text wrap="truncate-end">
+              <Text bold>This session</Text>
+              <Text dimColor>{` ${snap.pages.length} pages · ${snap.counts.pushed} pushed · ${snap.counts.pulled} pulled · ${snap.counts.overlap} both${snap.counts.unknown ? ` · ${snap.counts.unknown} unknown` : ''}`}</Text>
+            </Text>
+            {snap.pages.map(p => page(p, snap.hasReference, 'session'))}
 
-        <Text> </Text>
-        {Object.entries(CLASSES).filter(([k]) => used.has(k)).map(([, c]) => (
-          <Text dimColor wrap="truncate-end">
-            <Text color={c.color}>{c.tag.padEnd(6)}</Text>
-            {c.meaning}
-          </Text>
-        ))}
+            <Text> </Text>
+            {Object.entries(CLASSES).filter(([k]) => used.has(k)).map(([, c]) => (
+              <Text dimColor wrap="truncate-end">
+                <Text color={c.color}>{c.tag.padEnd(6)}</Text>
+                {c.meaning}
+              </Text>
+            ))}
+          </Box>
+        )}
         <Box flexDirection="row" gap={1}>
           <Button key="refresh" label="Refresh" onPress={() => refresh($)} />
           <Button key="close" label="Close" onPress={() => $.ui.close({ id: PANE })} />
