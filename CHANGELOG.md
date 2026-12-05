@@ -21,6 +21,9 @@ version is the one in `.claude-plugin/plugin.json`.
 
 ### Changed
 
+- CHANGELOG: the 0.1.0 entry is now headed `0.1.0 (never released)` and opens by
+  saying no such release exists, so it cannot be read as a published version.
+  ([#33](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/33))
 - README: the recall-hook setup step now gives the `UserPromptSubmit` hook configuration
   inline, and links athenaeum's hook guide at athenaeum 0.32.0 instead of its `develop`
   branch. ([#27](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/27))
@@ -85,13 +88,15 @@ health warnings.
   this file, after checking the tag matches `.claude-plugin/plugin.json`.
   ([#21](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/21))
 
-## [0.1.0] - 2026-11-28
+## 0.1.0 (never released)
 
-Never tagged or published. This repository was recreated from a single commit when it was
-made public, so the history before 0.2.0 is not in it. This entry is reconstructed from that
-earlier code.
+**Not a release.** No `v0.1.0` tag or release exists, and you cannot install this version;
+0.2.0 is the first release. This repository was recreated from a single commit when it was
+made public, so the history before 0.2.0 is not in it. This entry describes that earlier code
+as of 2026-11-28, reconstructed from it, so that 0.2.0's breaking changes have something to
+be measured against.
 
-### Added
+What the earlier code did:
 
 - A side panel for athenaeum's recall in the current session: server status, the last
   turn's push, and every page pushed or pulled, each with a coloured tag. `/athenaeum`
