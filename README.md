@@ -93,6 +93,31 @@ claude plugin install athenaeum-panel --marketplace Kromatic-Innovation/athenaeu
 In the desktop app, where `/plugin` does not run: click + next to the prompt box, then
 Plugins, Add marketplace with `Kromatic-Innovation/athenaeum-mod`, then Add plugin.
 
+### What an install tracks, and how to pin a release
+
+These commands install from the tip of the `develop` branch, and every plugin update
+follows `develop`. Every change reaches `develop` through a pull request that has to pass CI
+(`claude plugin validate .` and `claude plugin test .`) before it merges.
+
+To stay on a release instead, add `#` and its tag to the marketplace source, from a shell:
+
+```bash
+claude plugin install athenaeum-panel --marketplace Kromatic-Innovation/athenaeum-mod#v0.2.0
+```
+
+Updates then stay on that tag (`claude plugin marketplace list` shows the marketplace as
+`Kromatic-Innovation/athenaeum-mod@v0.2.0`). Releases are the repository's `v*` tags, and
+[CHANGELOG.md](CHANGELOG.md) says what each one changed.
+
+To switch an existing install to a tag, or from one tag to another, remove the marketplace
+first. Claude Code refuses to add it again from a different source. Removing it also removes
+the panel and its saved settings. Then install again with the new tag:
+
+```bash
+claude plugin marketplace remove athenaeum-mod
+claude plugin install athenaeum-panel --marketplace Kromatic-Innovation/athenaeum-mod#v0.2.0
+```
+
 ### Check it works
 
 Start a new Claude Code session, send one prompt, then run `/athenaeum`. The panel opens
