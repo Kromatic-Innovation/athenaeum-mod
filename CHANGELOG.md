@@ -1,0 +1,61 @@
+# Changelog
+
+All notable changes to the athenaeum panel (`athenaeum-panel`) are recorded here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
+version is the one in `.claude-plugin/plugin.json`.
+
+## [Unreleased]
+
+## [0.2.0]
+
+Not tagged yet.
+
+### Changed (breaking)
+
+- **athenaeum 0.32.0 or later is required.** The panel now reads athenaeum through
+  `athenaeum viewer --json`, which first shipped in athenaeum 0.32.0
+  ([athenaeum#3408](https://github.com/Kromatic-Innovation/athenaeum/issues/3408)). Against
+  an older athenaeum the panel shows `athenaeum is too old for this panel` instead of data.
+- **The panel no longer looks up a Python interpreter.** 0.1.0 found athenaeum's Python and
+  imported athenaeum's internal viewer code from it. 0.2.0 runs the documented
+  `athenaeum viewer --json --session <id>` command and reads its payload (`schema_version`
+  1) instead, so the panel and `athenaeum demo` read the same output.
+- **`ATHENAEUM_BIN` replaces `ATHENAEUM_PYTHON`.** To use an athenaeum that is not on your
+  `PATH`, set `ATHENAEUM_BIN` to the `athenaeum` executable's absolute path.
+  `ATHENAEUM_PYTHON` is no longer read.
+
+### Added
+
+- Each failure has its own message: athenaeum not on `PATH`, athenaeum too old for
+  `--json`, a payload of another schema version, output that is not JSON, and otherwise the
+  first line of athenaeum's stderr.
+- Click a page to open its markdown file. The panel runs `open <path>` (on macOS, your
+  default app for `.md` files); `ATHENAEUM_OPEN_CMD` sets another command, for example
+  `subl`. Pages athenaeum could not resolve to a file are drawn dim and cannot be clicked.
+  ([#2](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/2))
+- A detail view for each page. It shows the description, what the page's tag means, tier and
+  scope, token cost, path, whether it was referenced, and the turns that pushed it, with
+  **Open** and **Back** buttons. ([#3](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/3))
+- Health warnings under the status line: topics that did not come from the model, pages
+  athenaeum could not resolve, and recall steps the hook skipped for running over budget.
+  The minimised widget starts with `!` while any of these is active.
+  ([#4](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/4))
+- CI runs `claude plugin validate .` and `claude plugin test .` on every pull request and
+  push to `develop`.
+
+## [0.1.0] - 2026-11-28
+
+Never tagged or published. This repository was recreated from a single commit when it was
+made public, so the history before 0.2.0 is not in it. This entry is reconstructed from that
+earlier code.
+
+### Added
+
+- A side panel for athenaeum's recall in the current session: server status, the last
+  turn's push, and every page pushed or pulled, each with a coloured tag. `/athenaeum`
+  opens or closes it. While it is open it refreshes after every turn and every 20 seconds.
+- The panel read its data by running athenaeum's own Python: `ATHENAEUM_PYTHON`, or else
+  the interpreter named on the first line of the `athenaeum` script on `PATH`.
+
+[Unreleased]: https://github.com/Kromatic-Innovation/athenaeum-mod/commits/develop
+[0.2.0]: https://github.com/Kromatic-Innovation/athenaeum-mod/commits/develop

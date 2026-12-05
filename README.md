@@ -73,7 +73,7 @@ Plugins, Add marketplace with `Kromatic-Innovation/athenaeum-mod`, then Add plug
 
 The panel runs `athenaeum viewer --json`, so `athenaeum` must be on your `PATH`. To point it
 at a different executable, set `ATHENAEUM_BIN` to its absolute path, for example in the `env`
-block of `~/.claude/settings.json`. There is no Python lookup any more.
+block of `~/.claude/settings.json`.
 
 Clicking a page in the panel opens its markdown file with `open`, which on macOS uses your
 default app for `.md` files. To use another app, set `ATHENAEUM_OPEN_CMD` the same way, for
@@ -83,7 +83,7 @@ athenaeum could not resolve to a file are drawn dim and cannot be clicked.
 
 The knowledge root is athenaeum's default (`~/knowledge`).
 
-Minimum athenaeum: 0.31.5 or later (adds `athenaeum viewer --json`,
+Minimum athenaeum: 0.32.0 or later (the first release with `athenaeum viewer --json`,
 [athenaeum#3408](https://github.com/Kromatic-Innovation/athenaeum/issues/3408)). Against an
 older athenaeum the panel says so instead of showing data.
 
@@ -99,6 +99,10 @@ The panel reads payload `schema_version` 1. If athenaeum prints another version,
 shows `athenaeum's viewer JSON is schema N; this panel reads schema 1`; if athenaeum predates
 the flag it shows `athenaeum is too old for this panel`; if the command is missing it shows
 `athenaeum not found on PATH`; any other failure shows the first line of athenaeum's stderr.
+
+## Changes
+
+What changed in each version, breaking changes first, is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Development
 
