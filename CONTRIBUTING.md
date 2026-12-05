@@ -20,6 +20,9 @@ for f in .claude-plugin/plugin.json .claude-plugin/marketplace.json hooks/hooks.
   jq -e . "$f" > /dev/null && echo "OK: $f"
 done
 
+# CHANGELOG has a section for the plugin.json version (what release.yml extracts)
+.github/scripts/changelog-section.sh "$(jq -er .version .claude-plugin/plugin.json)" CHANGELOG.md > /dev/null
+
 # Validate the plugin, and run its tests (offline; mocked process output)
 claude plugin validate .
 claude plugin test .

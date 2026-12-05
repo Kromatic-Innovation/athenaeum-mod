@@ -14,6 +14,10 @@ version is the one in `.claude-plugin/plugin.json`.
 - CONTRIBUTING.md, "Releasing": the release checklist. The local `tsc` type-check is a
   required step before every release tag, because CI cannot type-check.
   ([#31](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/31))
+- CI runs the release-notes extractor (`.github/scripts/changelog-section.sh`) for the
+  `.claude-plugin/plugin.json` version on every pull request and push, and fails when that
+  CHANGELOG section is missing or empty.
+  ([#32](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/32))
 
 ### Changed
 
