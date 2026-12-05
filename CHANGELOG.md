@@ -6,6 +6,12 @@ version is the one in `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+### Changed
+
+- README: the recall-hook setup step now gives the `UserPromptSubmit` hook configuration
+  inline, and links athenaeum's hook guide at athenaeum 0.32.0 instead of its `develop`
+  branch. ([#27](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/27))
+
 ## [0.2.0] - 2026-12-05
 
 The first tagged release. The panel now reads athenaeum through its documented

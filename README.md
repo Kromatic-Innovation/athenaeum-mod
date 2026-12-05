@@ -11,7 +11,7 @@ beside the chat that stays closed until you want it.
 before installing the panel (steps below).
 
 - [athenaeum](https://github.com/Kromatic-Innovation/athenaeum): the project, install, and MCP server
-- [Passive recall via hooks](https://github.com/Kromatic-Innovation/athenaeum/blob/develop/docs/guides/sidecar.md): the per-turn recall hook this panel reports on
+- [Passive recall via hooks](https://github.com/Kromatic-Innovation/athenaeum/blob/v0.32.0/docs/guides/sidecar.md): the per-turn recall hook this panel reports on
 - [`athenaeum demo` / `athenaeum viewer`](https://github.com/Kromatic-Innovation/athenaeum/blob/develop/docs/reference/cli.md): the browser viewer this panel mirrors
 
 ## What the panel shows
@@ -66,10 +66,34 @@ wrong-interpreter trap. If you have no knowledge base yet, `athenaeum init` crea
 [upgrading guide](https://github.com/Kromatic-Innovation/athenaeum/blob/develop/docs/guides/upgrading.md).
 
 **2. Wire athenaeum's per-turn recall hook into Claude Code.** The panel shows data only
-after this step. athenaeum does not install the hook for you: follow its
-[Passive recall via hooks](https://github.com/Kromatic-Innovation/athenaeum/blob/develop/docs/guides/sidecar.md)
-guide, which owns that configuration. Without the hook, athenaeum records no pushes, and the
-panel opens but shows `Nothing pushed yet this session.` and no pages.
+after this step. athenaeum does not install the hook for you. The hook is athenaeum's
+`athenaeum-claude-hook` command, which the step 1 install puts on your `PATH`. Add it to the
+`hooks` block of `~/.claude/settings.json`:
+
+```json
+"hooks": {
+  "UserPromptSubmit": [
+    {
+      "matcher": "",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "athenaeum-claude-hook 2>/dev/null || true",
+          "timeout": 15
+        }
+      ]
+    }
+  ]
+}
+```
+
+If `which athenaeum-claude-hook` finds nothing in the shell Claude Code starts from, use the
+command's absolute path instead. The hook searches athenaeum's recall index and pushes
+nothing until that index exists; athenaeum's
+[Passive recall via hooks](https://github.com/Kromatic-Innovation/athenaeum/blob/v0.32.0/docs/guides/sidecar.md)
+guide (linked at athenaeum 0.32.0, the minimum this panel supports) covers building the
+index at session start and the other hooks it ships. Without the hook, athenaeum records no
+pushes, and the panel opens but shows `Nothing pushed yet this session.` and no pages.
 
 ## Install
 
