@@ -7,8 +7,8 @@ Athenaeum's recall happens invisibly: a `UserPromptSubmit` hook injects context 
 see. `athenaeum demo` shows it in a browser tab. This mod shows the same thing in a panel
 beside the chat that stays closed until you want it.
 
-**You need athenaeum first.** This mod only displays what athenaeum records. Install and
-wire athenaeum by following its own docs:
+**You need athenaeum first.** This mod only displays what athenaeum records. Set it up
+before installing the panel (steps below).
 
 - [athenaeum](https://github.com/Kromatic-Innovation/athenaeum): the project, install, and MCP server
 - [Passive recall via hooks](https://github.com/Kromatic-Innovation/athenaeum/blob/develop/docs/guides/sidecar.md): the per-turn recall hook this panel reports on
@@ -47,10 +47,34 @@ every turn and every 20 seconds.
 The panel only reads. Recall itself stays in athenaeum's hook, so removing this mod changes
 nothing about what Claude sees.
 
+## Before you install: athenaeum and its recall hook
+
+**1. Install athenaeum 0.32.0 or later.** athenaeum needs Python 3.13 or later. Its
+[install guide](https://github.com/Kromatic-Innovation/athenaeum/blob/develop/docs/guides/install.md#i-want-to-install-the-package)
+installs it with [uv](https://docs.astral.sh/uv/getting-started/installation/):
+
+```bash
+uv tool install --python 3.13 athenaeum
+athenaeum --version
+```
+
+`athenaeum --version` must print 0.32.0 or later, the first release with
+`athenaeum viewer --json`, which the panel runs. If you see `command not found`, run
+`uv tool update-shell` once and open a new shell. The install guide also covers `pip` and the
+wrong-interpreter trap. If you have no knowledge base yet, `athenaeum init` creates one at
+`~/knowledge`. To update an older athenaeum, see its
+[upgrading guide](https://github.com/Kromatic-Innovation/athenaeum/blob/develop/docs/guides/upgrading.md).
+
+**2. Wire athenaeum's per-turn recall hook into Claude Code.** The panel shows data only
+after this step. athenaeum does not install the hook for you: follow its
+[Passive recall via hooks](https://github.com/Kromatic-Innovation/athenaeum/blob/develop/docs/guides/sidecar.md)
+guide, which owns that configuration. Without the hook, athenaeum records no pushes, and the
+panel opens but shows `Nothing pushed yet this session.` and no pages.
+
 ## Install
 
-Requires Claude Code 2.1.332 or newer (the version CI tests against) and athenaeum installed so `athenaeum` is on
-your `PATH`.
+Requires Claude Code 2.1.332 or newer (the version CI tests against), and athenaeum set up as
+above.
 
 At the prompt of a terminal session:
 
@@ -68,6 +92,19 @@ claude plugin install athenaeum-panel --marketplace Kromatic-Innovation/athenaeu
 
 In the desktop app, where `/plugin` does not run: click + next to the prompt box, then
 Plugins, Add marketplace with `Kromatic-Innovation/athenaeum-mod`, then Add plugin.
+
+### Check it works
+
+Start a new Claude Code session, send one prompt, then run `/athenaeum`. The panel opens
+beside the chat. Under **Last turn** you should see the time, the search backend and the
+pages athenaeum pushed for that prompt (if nothing in your knowledge base matched it, try a
+prompt about something you know is there). `/athenaeum` again closes it.
+
+- `athenaeum not found on PATH`: step 1 did not put `athenaeum` on the `PATH` Claude Code
+  sees. Set `ATHENAEUM_BIN` (see Configuration).
+- `athenaeum is too old for this panel`: `athenaeum --version` is below 0.32.0. Update it.
+- `Nothing pushed yet this session.`: the recall hook from step 2 is not wired, or has not
+  run in this session yet.
 
 ## Configuration
 
