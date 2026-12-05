@@ -106,8 +106,11 @@ claude plugin install athenaeum-panel --marketplace Kromatic-Innovation/athenaeu
 ```
 
 Updates then stay on that tag (`claude plugin marketplace list` shows the marketplace as
-`Kromatic-Innovation/athenaeum-mod@v0.2.0`). Releases are the repository's `v*` tags, and
-[CHANGELOG.md](CHANGELOG.md) says what each one changed.
+`Kromatic-Innovation/athenaeum-mod@v0.2.0`). Releases are the repository's
+[`v*` tags](https://github.com/Kromatic-Innovation/athenaeum-mod/tags), and
+[CHANGELOG.md](CHANGELOG.md) says what each one changed. `v0.2.0` is the first; until it
+appears on that page, a pinned install fails with git's `Remote branch v0.2.0 not found`, and
+the plain command above is the only way to install.
 
 To switch an existing install to a tag, or from one tag to another, remove the marketplace
 first. Claude Code refuses to add it again from a different source. Removing it also removes
