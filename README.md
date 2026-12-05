@@ -141,9 +141,10 @@ at a different executable, set `ATHENAEUM_BIN` to its absolute path, for example
 block of `~/.claude/settings.json`.
 
 Clicking a page in the panel opens its markdown file with `open`, which on macOS uses your
-default app for `.md` files. To use another app, set `ATHENAEUM_OPEN_CMD` the same way, for
-example `subl` or `code -r`: the panel splits it on spaces and adds the file's path as the
-last argument. If the command fails, the panel shows its first line of error output. Pages
+default app for `.md` files. `open` is a macOS command: on Linux, set `ATHENAEUM_OPEN_CMD` to
+`xdg-open`, or clicks only show an error. To use another app, set `ATHENAEUM_OPEN_CMD` the
+same way, for example `subl` or `code -r`: the panel splits it on spaces and adds the file's
+path as the last argument. If the command fails, the panel shows its first line of error output. Pages
 athenaeum could not resolve to a file are drawn dim and cannot be clicked.
 
 The knowledge root is athenaeum's default (`~/knowledge`).
