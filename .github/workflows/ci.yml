@@ -5,6 +5,14 @@ on:
     branches: [develop, main]
   pull_request:
     branches: [develop, main]
+  # A merge queue on develop tests each batch on a merge_group event, and waits
+  # for the required `CI Required` check there. Without this trigger every
+  # queued PR waits until the queue's timeout. No step reads PR-only context
+  # (head_ref, pull_request.*, a PR body or a diff against base_ref) and there
+  # is no concurrency group, so nothing below needs a merge_group guard. Keep it
+  # that way, or guard the step: .github/scripts/test-ci-workflow.sh checks.
+  merge_group:
+    types: [checks_requested]
 
 permissions:
   contents: read
@@ -18,6 +26,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: CI workflow runs on merge_group and stays queue-safe
+        run: .github/scripts/test-ci-workflow.sh
 
       - name: Manifests parse as JSON
         run: |

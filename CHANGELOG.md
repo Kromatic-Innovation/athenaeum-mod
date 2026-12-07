@@ -31,6 +31,11 @@ version is the one in `.claude-plugin/plugin.json`.
   `.claude-plugin/plugin.json` version on every pull request and push, and fails when that
   CHANGELOG section is missing or empty.
   ([#32](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/32))
+- CI also runs on merge-queue batches (`merge_group`), so `develop` can require a merge
+  queue: the `CI Required` check now reports on each queued batch. A new CI step,
+  `.github/scripts/test-ci-workflow.sh`, fails if `ci.yml` loses that trigger, gains a
+  paths filter, or reads PR-only context without a `merge_group` guard.
+  ([#43](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/43))
 
 ### Changed
 

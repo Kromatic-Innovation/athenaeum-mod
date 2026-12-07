@@ -11,10 +11,14 @@ that has to pass CI before it merges. Add a line for your change under `## [Unre
 
 ## Checks
 
-CI (`.github/workflows/ci.yml`, the `CI Required` check) runs these on every pull request and
-push to `develop` and `main`. Run them locally before you push:
+CI (`.github/workflows/ci.yml`, the `CI Required` check) runs these on every pull request,
+push to `develop` and `main`, and merge-queue batch (`merge_group`). Run them locally before
+you push:
 
 ```bash
+# ci.yml still runs on merge_group, and no step reads PR-only context unguarded
+.github/scripts/test-ci-workflow.sh
+
 # The manifests parse as JSON
 for f in .claude-plugin/plugin.json .claude-plugin/marketplace.json hooks/hooks.json; do
   jq -e . "$f" > /dev/null && echo "OK: $f"
