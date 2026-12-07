@@ -36,6 +36,12 @@ version is the one in `.claude-plugin/plugin.json`.
   `.github/scripts/test-ci-workflow.sh`, fails if `ci.yml` loses that trigger, gains a
   paths filter, or reads PR-only context without a `merge_group` guard.
   ([#43](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/43))
+- `.github/workflows/promote-main.yml`, a manually dispatched workflow that fast-forwards
+  `main` to `develop` once `CI Required` is green on the promoted commit. It is a copy of
+  the organization template in athenaeum-witness. `ci.yml` gains a `workflow_dispatch`
+  trigger, which the promotion uses to run CI on `develop` when the promoted commit has no
+  `CI Required` result of its own.
+  ([#45](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/45))
 
 ### Changed
 
