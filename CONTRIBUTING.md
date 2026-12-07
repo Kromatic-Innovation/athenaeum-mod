@@ -49,6 +49,14 @@ npx -p typescript@5.6.3 tsc -p .
 It must finish with no errors. Run it before you open a pull request that changes
 `hooks/`, `tests/` or `types/`.
 
+## Promoting to main
+
+`main` only moves by fast-forward to a `develop` commit. Run the **Promote Main** workflow
+(`.github/workflows/promote-main.yml`) from the Actions tab: it checks that `CI Required`
+is green on the commit, dispatching CI on `develop` if that commit has no result of its
+own, and then fast-forwards `main`. Do not hand-edit that file: it is generated from an
+organization template.
+
 ## Releasing
 
 A release is a `v*` tag. Pushing it runs `.github/workflows/release.yml`, which checks the tag

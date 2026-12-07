@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Checks that .github/workflows/ci.yml, which produces the required `CI Required`
-# check, still works under a merge queue on develop (#43):
+# check, still works under a merge queue on develop (#43) and can be dispatched
+# by promote-main.yml (#45):
 #
 #   1. its `on:` block triggers on `merge_group` with `types: [checks_requested]`;
 #   2. its `on:` block has no `paths:` / `paths-ignore:` filter, so the check
@@ -12,7 +13,10 @@
 #   4. no `concurrency:` group is keyed on PR-only context, so queue batches
 #      do not cancel each other;
 #   5. the `CI Required` job has no `needs:`, so a skipped dependency cannot
-#      turn it green or leave it unreported.
+#      turn it green or leave it unreported;
+#   6. its `on:` block keeps a `workflow_dispatch` trigger: promote-main.yml
+#      dispatches CI on develop when the promoted commit has no `CI Required`
+#      result of its own (#45).
 #
 # Run by CI (the `CI Required` job). Prints one line per failed check and exits 1
 # if any failed.
@@ -87,8 +91,13 @@ elif grep -qE '^    needs:' <<<"$job"; then
   fail "the CI Required job must not use needs: (a skipped dependency would decide its result)"
 fi
 
+# 6. workflow_dispatch trigger, used by promote-main.yml
+if ! grep -qE '^  workflow_dispatch:' <<<"$on_block"; then
+  fail "the on: block has no workflow_dispatch trigger (promote-main.yml dispatches CI with it)"
+fi
+
 if ((fails > 0)); then
   echo "$fails check(s) failed for $ci_yml"
   exit 1
 fi
-echo "OK: $ci_yml runs on merge_group and is queue-safe"
+echo "OK: $ci_yml runs on merge_group, is queue-safe and can be dispatched"

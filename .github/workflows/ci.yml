@@ -13,6 +13,9 @@ on:
   # that way, or guard the step: .github/scripts/test-ci-workflow.sh checks.
   merge_group:
     types: [checks_requested]
+  # promote-main.yml dispatches this workflow on develop when the commit it
+  # promotes has no `CI Required` result of its own.
+  workflow_dispatch:
 
 permissions:
   contents: read
