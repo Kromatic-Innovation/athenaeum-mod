@@ -50,6 +50,10 @@ version is the one in `.claude-plugin/plugin.json`.
   detail view's "pushed on turns" line is replaced by Why.
   ([#6](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/6))
 
+- README, "What an install tracks": names pinning the latest release (`#v0.2.0`) as the
+  form for a stable setup, and drops the sentence saying a pinned install fails until the
+  tag exists, since `v0.2.0` is now published. The unpinned `develop` install stays the
+  lead command. ([#28](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/28))
 - CHANGELOG: the 0.1.0 entry is now headed `0.1.0 (never released)` and opens by
   saying no such release exists, so it cannot be read as a published version.
   ([#33](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/33))

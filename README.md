@@ -137,7 +137,8 @@ These commands install from the tip of the `develop` branch, and every plugin up
 follows `develop`. Every change reaches `develop` through a pull request that has to pass CI
 (`claude plugin validate .` and `claude plugin test .`) before it merges.
 
-To stay on a release instead, add `#` and its tag to the marketplace source, from a shell:
+For a stable setup, pin the latest release instead: add `#` and its tag to the marketplace
+source, from a shell. The latest release is `v0.2.0`:
 
 ```bash
 claude plugin install athenaeum-panel --marketplace Kromatic-Innovation/athenaeum-mod#v0.2.0
@@ -146,9 +147,9 @@ claude plugin install athenaeum-panel --marketplace Kromatic-Innovation/athenaeu
 Updates then stay on that tag (`claude plugin marketplace list` shows the marketplace as
 `Kromatic-Innovation/athenaeum-mod@v0.2.0`). Releases are the repository's
 [`v*` tags](https://github.com/Kromatic-Innovation/athenaeum-mod/tags), and
-[CHANGELOG.md](CHANGELOG.md) says what each one changed. `v0.2.0` is the first; until it
-appears on that page, a pinned install fails with git's `Remote branch v0.2.0 not found`, and
-the plain command above is the only way to install.
+[CHANGELOG.md](CHANGELOG.md) says what each one changed. This page describes `develop`, which
+can be ahead of the latest release: a pinned install has only what CHANGELOG.md lists up to
+its tag, not the changes under Unreleased.
 
 To switch an existing install to a tag, or from one tag to another, remove the marketplace
 first. Claude Code refuses to add it again from a different source. Removing it also removes
