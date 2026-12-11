@@ -38,3 +38,6 @@ The panel runs inside Claude Code and reads only. Security-relevant areas:
   athenaeum's output; a path that starts with `-` is passed as `./<path>` so the opener
   cannot read it as an option. A path that escapes this is in scope.
 - **Rendering athenaeum's output** in the panel.
+
+The repository's own workflows (`.github/workflows/`) use CI secrets to promote and release
+the repository. The installed panel never reads them.

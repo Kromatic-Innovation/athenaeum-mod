@@ -73,7 +73,8 @@ athenaeum --version
 ```
 
 `athenaeum --version` must print 0.32.0 or later, the first release with
-`athenaeum viewer --json`, which the panel runs. If you see `command not found`, run
+`athenaeum viewer --json`, which the panel runs. The Why, Withheld and precision displays
+need 0.34.0 or later and are hidden on an older athenaeum. If you see `command not found`, run
 `uv tool update-shell` once and open a new shell. The install guide also covers `pip` and the
 wrong-interpreter trap. If you have no knowledge base yet, `athenaeum init` creates one at
 `~/knowledge`. To update an older athenaeum, see its
@@ -138,14 +139,14 @@ follows `develop`. Every change reaches `develop` through a pull request that ha
 (`claude plugin validate .` and `claude plugin test .`) before it merges.
 
 For a stable setup, pin the latest release instead: add `#` and its tag to the marketplace
-source, from a shell. The latest release is `v0.2.0`:
+source, from a shell. The latest release is `v0.3.0`:
 
 ```bash
-claude plugin install athenaeum-panel --marketplace Kromatic-Innovation/athenaeum-mod#v0.2.0
+claude plugin install athenaeum-panel --marketplace Kromatic-Innovation/athenaeum-mod#v0.3.0
 ```
 
 Updates then stay on that tag (`claude plugin marketplace list` shows the marketplace as
-`Kromatic-Innovation/athenaeum-mod@v0.2.0`). Releases are the repository's
+`Kromatic-Innovation/athenaeum-mod@v0.3.0`). Releases are the repository's
 [`v*` tags](https://github.com/Kromatic-Innovation/athenaeum-mod/tags), and
 [CHANGELOG.md](CHANGELOG.md) says what each one changed. This page describes `develop`, which
 can be ahead of the latest release: a pinned install has only what CHANGELOG.md lists up to
@@ -157,7 +158,7 @@ the panel and its saved settings. Then install again with the new tag:
 
 ```bash
 claude plugin marketplace remove athenaeum-mod
-claude plugin install athenaeum-panel --marketplace Kromatic-Innovation/athenaeum-mod#v0.2.0
+claude plugin install athenaeum-panel --marketplace Kromatic-Innovation/athenaeum-mod#v0.3.0
 ```
 
 ### Check it works
@@ -191,7 +192,11 @@ The knowledge root is athenaeum's default (`~/knowledge`).
 
 Minimum athenaeum: 0.32.0 or later (the first release with `athenaeum viewer --json`,
 [athenaeum#3408](https://github.com/Kromatic-Innovation/athenaeum/issues/3408)). Against an
-older athenaeum the panel says so instead of showing data.
+older athenaeum the panel says so instead of showing data. The detail view's **Why** and
+**Withheld** sections and the session precision trend need athenaeum 0.34.0 or later (the
+first release with [athenaeum#3731](https://github.com/Kromatic-Innovation/athenaeum/issues/3731)
+and [athenaeum#3733](https://github.com/Kromatic-Innovation/athenaeum/issues/3733)); against
+an older athenaeum they are hidden.
 
 ## How it gets its data
 
