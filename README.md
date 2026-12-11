@@ -191,7 +191,11 @@ The knowledge root is athenaeum's default (`~/knowledge`).
 
 Minimum athenaeum: 0.32.0 or later (the first release with `athenaeum viewer --json`,
 [athenaeum#3408](https://github.com/Kromatic-Innovation/athenaeum/issues/3408)). Against an
-older athenaeum the panel says so instead of showing data.
+older athenaeum the panel says so instead of showing data. The detail view's **Why** and
+**Withheld** sections and the session precision trend need athenaeum 0.34.0 or later (the
+first release with [athenaeum#3731](https://github.com/Kromatic-Innovation/athenaeum/issues/3731)
+and [athenaeum#3733](https://github.com/Kromatic-Innovation/athenaeum/issues/3733)); against
+an older athenaeum they are hidden.
 
 ## How it gets its data
 
