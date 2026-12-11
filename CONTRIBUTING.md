@@ -7,7 +7,14 @@ Thanks for helping with the athenaeum panel. Report security problems privately,
 
 Open pull requests against `develop`. Every change reaches `develop` through a pull request
 that has to pass CI before it merges. Add a line for your change under `## [Unreleased]` in
-[CHANGELOG.md](CHANGELOG.md).
+[CHANGELOG.md](CHANGELOG.md):
+
+- A change to the panel people install (`hooks/`, `types/`, the plugin manifests, or the
+  README's user instructions) goes under `### Added`, `### Changed`, `### Fixed` or
+  `### Removed`.
+- A change to this repository only (CI checks and workflows under `.github/`, release
+  tooling, and repository documents such as SECURITY.md and CONTRIBUTING.md) goes under
+  `### Repository and CI`, which comes last in the section.
 
 ## Checks
 
@@ -23,6 +30,9 @@ you push:
 for f in .claude-plugin/plugin.json .claude-plugin/marketplace.json hooks/hooks.json; do
   jq -e . "$f" > /dev/null && echo "OK: $f"
 done
+
+# The CHANGELOG extractor keeps a section's `### Repository and CI` subheading
+.github/scripts/test-changelog-section.sh
 
 # CHANGELOG has a section for the plugin.json version (what release.yml extracts)
 .github/scripts/changelog-section.sh "$(jq -er .version .claude-plugin/plugin.json)" CHANGELOG.md > /dev/null

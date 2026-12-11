@@ -4,7 +4,21 @@ All notable changes to the athenaeum panel (`athenaeum-panel`) are recorded here
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 version is the one in `.claude-plugin/plugin.json`.
 
+Starting with the release after 0.3.0, each release lists changes to the panel you
+install first, under `Added`, `Changed`, `Fixed` and `Removed`. Changes to this repository
+that do not change the installed panel (CI checks and workflows, release tooling, and
+repository documents such as SECURITY.md and CONTRIBUTING.md) come last, under
+`Repository and CI`.
+
 ## [Unreleased]
+
+### Repository and CI
+
+- CHANGELOG: repository and CI entries now go under their own `Repository and CI`
+  subheading, after the panel changes. CONTRIBUTING.md says which entries go there, and a
+  new CI step, `.github/scripts/test-changelog-section.sh`, checks that the release-notes
+  extractor keeps that subheading.
+  ([#51](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/51))
 
 ## [0.3.0] - 2026-12-11
 
