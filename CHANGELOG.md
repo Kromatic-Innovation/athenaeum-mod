@@ -6,6 +6,28 @@ version is the one in `.claude-plugin/plugin.json`.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-11
+
+The panel now explains its pushes: a **Why** section in the detail view, the last turn's
+withheld near misses, and each ended session's precision with a trend over recent sessions.
+
+- **Breaking and behaviour changes:** none breaking. athenaeum 0.32.0 is still the minimum
+  for the panel to run. The new Why, Withheld and precision displays need athenaeum 0.34.0
+  or later, the first release that ships
+  [athenaeum#3731](https://github.com/Kromatic-Innovation/athenaeum/issues/3731) and
+  [athenaeum#3733](https://github.com/Kromatic-Innovation/athenaeum/issues/3733); against an
+  older athenaeum they are hidden. The detail view's "pushed on turns" line is replaced by
+  Why.
+- **Experimental surface:** none in the panel itself. It runs on Claude Code's plugin and
+  mod engine, which CI pins at Claude Code 2.1.332; a later Claude Code may change it.
+- **Security-relevant changes:** a withheld page that resolves to a file can now be clicked,
+  which runs the same opener as any other page (`open`, or `ATHENAEUM_OPEN_CMD`, as an
+  argument list with no shell). The installed panel uses no new command, environment variable
+  or credential. The new `promote-main.yml` workflow uses CI secrets in this repository only;
+  the installed panel never reads them.
+- **Upgrade steps:** none required. To see the new displays, upgrade athenaeum to 0.34.0 or
+  later. To pin this release, install from `Kromatic-Innovation/athenaeum-mod#v0.3.0`.
+
 ### Added
 
 - The status area shows the session's precision once it has ended (`precision 3/7 (43%)`:
@@ -20,7 +42,6 @@ version is the one in `.claude-plugin/plugin.json`.
   file opens like any other page. Both read athenaeum#3731's additive viewer keys and are
   hidden against an athenaeum that does not send them.
   ([#6](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/6))
-
 - SECURITY.md (how to report a vulnerability privately, and which versions get fixes)
   and CONTRIBUTING.md (the CI checks to run locally, and the local type-check).
   ([#30](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/30))
@@ -49,8 +70,7 @@ version is the one in `.claude-plugin/plugin.json`.
   matched_terms}`) instead of a list of turn numbers, which athenaeum never sent. The
   detail view's "pushed on turns" line is replaced by Why.
   ([#6](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/6))
-
-- README, "What an install tracks": names pinning the latest release (`#v0.2.0`) as the
+- README, "What an install tracks": names pinning the then-latest release (`#v0.2.0`) as the
   form for a stable setup, and drops the sentence saying a pinned install fails until the
   tag exists, since `v0.2.0` is now published. The unpinned `develop` install stays the
   lead command. ([#28](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/28))
@@ -137,5 +157,6 @@ What the earlier code did:
 - The panel read its data by running athenaeum's own Python: `ATHENAEUM_PYTHON`, or else
   the interpreter named on the first line of the `athenaeum` script on `PATH`.
 
-[Unreleased]: https://github.com/Kromatic-Innovation/athenaeum-mod/compare/v0.2.0...develop
+[Unreleased]: https://github.com/Kromatic-Innovation/athenaeum-mod/compare/v0.3.0...develop
+[0.3.0]: https://github.com/Kromatic-Innovation/athenaeum-mod/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Kromatic-Innovation/athenaeum-mod/releases/tag/v0.2.0
