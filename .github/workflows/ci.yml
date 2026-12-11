@@ -40,6 +40,10 @@ jobs:
             echo "OK: $f"
           done
 
+      # The extractor keeps a section's `### Repository and CI` subheading (#51).
+      - name: CHANGELOG extractor keeps the Repository and CI subsection
+        run: .github/scripts/test-changelog-section.sh
+
       # The same extraction release.yml runs on a v* tag, so a missing or empty
       # CHANGELOG section for the plugin.json version fails here, not after tagging.
       - name: CHANGELOG has a section for the plugin.json version
