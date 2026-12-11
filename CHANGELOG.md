@@ -22,7 +22,9 @@ withheld near misses, and each ended session's precision with a trend over recen
   mod engine, which CI pins at Claude Code 2.1.332; a later Claude Code may change it.
 - **Security-relevant changes:** a withheld page that resolves to a file can now be clicked,
   which runs the same opener as any other page (`open`, or `ATHENAEUM_OPEN_CMD`, as an
-  argument list with no shell). No new command, environment variable or credential.
+  argument list with no shell). The installed panel uses no new command, environment variable
+  or credential. The new `promote-main.yml` workflow uses CI secrets in this repository only;
+  the installed panel never reads them.
 - **Upgrade steps:** none required. To see the new displays, upgrade athenaeum to 0.34.0 or
   later. To pin this release, install from `Kromatic-Innovation/athenaeum-mod#v0.3.0`.
 
@@ -68,7 +70,7 @@ withheld near misses, and each ended session's precision with a trend over recen
   matched_terms}`) instead of a list of turn numbers, which athenaeum never sent. The
   detail view's "pushed on turns" line is replaced by Why.
   ([#6](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/6))
-- README, "What an install tracks": names pinning the latest release (`#v0.2.0`) as the
+- README, "What an install tracks": names pinning the then-latest release (`#v0.2.0`) as the
   form for a stable setup, and drops the sentence saying a pinned install fails until the
   tag exists, since `v0.2.0` is now published. The unpinned `develop` install stays the
   lead command. ([#28](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/28))
