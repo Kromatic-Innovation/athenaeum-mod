@@ -1,6 +1,10 @@
 name: Promote Main
 
 # Generated from an organization template; do not hand-edit (the next sync overwrites it).
+# Source: Kromatic-Innovation/code-workspace-config, templates/promote-main.standalone.yml
+# at commit 4bfa9ce45dfa2e82f45e82e67942d14866ee0266 (copied via athenaeum-witness).
+# Everything below this header comment block matches that file exactly; CONTRIBUTING.md
+# ("Promoting to main") says how to check it. A re-sync must update the commit above.
 
 on:
   workflow_dispatch:
