@@ -67,6 +67,23 @@ is green on the commit, dispatching CI on `develop` if that commit has no result
 own, and then fast-forwards `main`. Do not hand-edit that file: it is generated from an
 organization template.
 
+The workflow's header comment records the template it was copied from: the repository,
+the file path and the commit. Only that leading header comment block may differ from the
+template; everything after it must match the template at the recorded commit exactly. To
+check, with read access to the template repository (it is private to the organization),
+run this from the repository root, with `SHA` set to the commit in the header:
+
+```bash
+SHA=<commit from the header>
+gh api "repos/Kromatic-Innovation/code-workspace-config/contents/templates/promote-main.standalone.yml?ref=$SHA" \
+  -H 'Accept: application/vnd.github.raw' > /tmp/promote-main.template.yml
+diff <(grep -v '^#' /tmp/promote-main.template.yml) <(grep -v '^#' .github/workflows/promote-main.yml)
+```
+
+No output means the copy matches. The `grep` drops only comments that start in the first
+column, which in this workflow is the header block alone. When the workflow is re-synced
+from a newer template commit, update the commit recorded in its header in the same change.
+
 ## Releasing
 
 A release is a `v*` tag. Pushing it runs `.github/workflows/release.yml`, which checks the tag

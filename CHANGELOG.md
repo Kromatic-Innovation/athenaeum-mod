@@ -19,6 +19,9 @@ repository documents such as SECURITY.md and CONTRIBUTING.md) come last, under
   new CI step, `.github/scripts/test-changelog-section.sh`, checks that the release-notes
   extractor keeps that subheading.
   ([#51](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/51))
+- `promote-main.yml` now records, in its header comment, the organization template commit
+  it was copied from, and CONTRIBUTING.md says how to check the copy against it.
+  ([#52](https://github.com/Kromatic-Innovation/athenaeum-mod/issues/52))
 
 ## [0.3.0] - 2026-12-11
 
